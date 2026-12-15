@@ -381,19 +381,9 @@
         </view>
       </view>
 
-      <!-- Tab：已结束直播纪要富文本（未购买也可直接阅读） -->
-      <view v-else-if="activeTab === 'minutes'" class="minutes-panel">
-        <view v-if="finishedMinutesMarkdown" class="minutes-rich-card">
-          <view class="minutes-doc-body" v-html="renderMinutes(finishedMinutesMarkdown)"></view>
-        </view>
-        <view v-else class="minutes-empty-card">
-          <text class="minutes-empty-txt">本场暂未生成直播纪要</text>
-        </view>
-      </view>
-
       <!-- Tab / 区块：简介（统一渲染后台富文本简介 summary） -->
-      <view v-else-if="activeTab === 'intro'" class="intro-panel" :class="{ 'is-single-section': isUpcoming }">
-        <text v-if="isUpcoming" class="intro-section-title">直播简介</text>
+      <view v-else-if="activeTab === 'intro'" class="intro-panel" :class="{ 'is-single-section': isUpcoming || isFinished }">
+        <text v-if="isUpcoming || isFinished" class="intro-section-title">直播简介</text>
 
         <view v-if="introRichHtml" class="minutes-rich-card">
           <view class="minutes-doc-body" v-html="introRichHtml"></view>
@@ -569,7 +559,7 @@
           <image :src="liveItem.cover" class="unlock-thumb" mode="aspectFill" />
           <view class="unlock-info">
             <text class="unlock-name">{{ liveItem.title }}</text>
-            <text class="unlock-sub num-tabular">含高清完整回放（{{ liveItem.recordDuration }}）与会议纪要</text>
+            <text class="unlock-sub num-tabular">含高清完整回放（{{ liveItem.recordDuration }}）</text>
           </view>
         </view>
         <view class="unlock-price-box">
@@ -613,7 +603,7 @@ const defaultLiveDetailMarkdown = `### 直播内容导览
 2. **持仓与应对策略**：给出明确的观察指标、风险边界与仓位管理参考。
 3. **直播间实时互动**：欢迎在讨论区留下问题，主讲人将在分享间隙及答疑环节集中回应。
 
-> 直播采用腾讯云高清推流，直播结束后将自动生成高清回放与完整文字纪要。`;
+> 直播采用腾讯云高清推流，直播结束后将自动生成高清回放。`;
 
 const liveId = ref('tm-live-0');
 const liveItem = computed(() => findLiveById(liveId.value));
@@ -656,7 +646,7 @@ const lockStageMessage = computed(() => {
   if (isWithin7Days(liveItem.value)) {
     return isIosPayChannel.value ? '当前账号暂未解锁本场回放' : '上架 7 天内会员免费观看，或单场购买';
   }
-  return isIosPayChannel.value ? '当前账号暂未解锁本场回放' : '单场解锁后永久回看完整视频与纪要';
+  return isIosPayChannel.value ? '当前账号暂未解锁本场回放' : '单场解锁后永久回看完整回放视频';
 });
 
 // ---------------- 智能 Tab 编排 ----------------
@@ -668,13 +658,7 @@ const availableTabs = computed(() => {
       { key: 'intro', label: '简介' }
     ];
   }
-  if (isUpcoming.value) {
-    return [
-      { key: 'intro', label: '简介' }
-    ];
-  }
   return [
-    { key: 'minutes', label: '直播纪要' },
     { key: 'intro', label: '直播简介' }
   ];
 });
@@ -686,11 +670,8 @@ const initTabForItem = (item) => {
     activeTab.value = 'chat';
     isPlaying.value = false;
     controlsVisible.value = true;
-  } else if (item.status === 'upcoming') {
-    activeTab.value = 'intro';
-    isPlaying.value = false;
   } else {
-    activeTab.value = 'minutes';
+    activeTab.value = 'intro';
     isPlaying.value = false;
   }
   replayCurrentSec.value = 0;
@@ -839,17 +820,12 @@ const submitChatMessage = () => {
   chatDraft.value = '';
 };
 
-// ---------------- 直播简介 & 直播纪要富文本 ----------------
+// ---------------- 直播简介富文本 ----------------
 const introRichHtml = computed(() => {
   const raw = (liveItem.value && liveItem.value.summary ? String(liveItem.value.summary) : '').trim();
   if (raw && raw !== '——') return renderMinutes(raw);
   if (isLive.value) return renderMinutes(defaultLiveDetailMarkdown);
   return '';
-});
-
-const finishedMinutesMarkdown = computed(() => {
-  const md = (liveItem.value && liveItem.value.minutesMarkdown) || '';
-  return String(md).trim();
 });
 
 // ---------------- 控制事件 ----------------

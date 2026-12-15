@@ -191,8 +191,10 @@ export interface LiveViewRecord {
   source: 'live' | 'replay' | 'both'; // 直播间观看 / 回放观看 / 两者均看
   terminal?: '移动 H5' | 'PC Web' | 'iOS App';
   watchDuration: string; // 累计观看时长 e.g. "1小时05分钟"
+  likesCount?: number; // 点赞次数
+  commentsCount?: number; // 评论条数
   interactionsCount?: number; // 互动次数（评/赞）
-  lastWatchAt: string; // 最近观看时间 e.g. "12-06 20:15"
+  lastWatchAt: string; // 最近观看时间 e.g. "2026-12-06 20:15"
 }
 
 export interface LiveReservationRecord {

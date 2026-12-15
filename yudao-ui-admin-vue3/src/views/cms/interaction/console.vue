@@ -75,40 +75,6 @@
               </svg>
             </button>
           </div>
-          <div ref="roleDropdownRef" class="role-dropdown">
-            <button
-              type="button"
-              :class="['role-trigger', { 'is-open': roleDropdownOpen }]"
-              @click.stop="roleDropdownOpen = !roleDropdownOpen"
-            >
-              <span>{{ audienceRoleFilter === 'all' ? '全部' : audienceRoleFilter === 'member' ? '会员' : '访客' }}</span>
-              <svg
-                :class="['role-chevron', { 'is-rotated': roleDropdownOpen }]"
-                width="12"
-                height="12"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="2.2"
-                stroke-linecap="round"
-                stroke-linejoin="round"
-              >
-                <polyline points="6 9 12 15 18 9" />
-              </svg>
-            </button>
-            <div v-if="roleDropdownOpen" class="role-menu">
-              <button
-                v-for="opt in ROLE_FILTER_OPTIONS"
-                :key="opt.key"
-                type="button"
-                :class="['role-option', { active: audienceRoleFilter === opt.key }]"
-                @click="audienceRoleFilter = opt.key; roleDropdownOpen = false"
-              >
-                <span>{{ opt.label }}</span>
-                <span v-if="audienceRoleFilter === opt.key" class="role-check">✓</span>
-              </button>
-            </div>
-          </div>
         </div>
 
         <div class="audience-list">
@@ -152,9 +118,8 @@
             <img :src="meeting.cover || DEFAULT_COVER" class="monitor-img" alt="实时监看画面" />
             <div class="monitor-scrim"></div>
 
-            <div class="monitor-tl">
-              <span class="mon-badge num-tabular">静音监看 · 16:9 1080P</span>
-              <span v-if="meeting.pushDisabled" class="mon-badge is-alert">推流已禁用</span>
+            <div v-if="meeting.pushDisabled" class="monitor-tl">
+              <span class="mon-badge is-alert">推流已禁用</span>
             </div>
 
             <div class="monitor-tr" v-if="meeting.status === 'live'">
@@ -177,20 +142,14 @@
           </div>
         </section>
 
-        <!-- 工作区合并卡片：工具切换 + 内容区 -->
+        <!-- 观看数据卡片 -->
         <section class="ops-card">
-          <nav class="ops-tabs" aria-label="中控台工具">
-            <button :class="['ops-tab', { active: activeTool === 'data' }]" @click="activeTool = 'data'">
-              观看数据
-            </button>
-            <button :class="['ops-tab', { active: activeTool === 'quick' }]" @click="activeTool = 'quick'">
-              快捷发送
-            </button>
-          </nav>
+          <div class="ops-card-head">
+            <span class="ops-card-title">观看数据</span>
+          </div>
 
           <div class="ops-body">
-            <!-- 面板 1：观看数据 -->
-            <div v-if="activeTool === 'data'" class="data-panel">
+            <div class="data-panel">
               <div class="kpi-strip">
                 <div class="kpi-cell is-hero">
                   <span class="kpi-lbl">
@@ -210,10 +169,6 @@
                 <div class="kpi-cell">
                   <span class="kpi-lbl">累计点赞</span>
                   <strong class="kpi-val num-tabular">{{ meeting.likesCount || 0 }}</strong>
-                </div>
-                <div class="kpi-cell">
-                  <span class="kpi-lbl">已标精选</span>
-                  <strong class="kpi-val num-tabular">{{ featuredCount }}</strong>
                 </div>
               </div>
 
@@ -306,32 +261,6 @@
               </div>
             </div>
           </div>
-
-          <!-- 面板 2：快捷发送 -->
-          <div v-else class="quick-panel">
-            <div class="quick-list">
-              <div v-for="(phrase, idx) in quickPhrases" :key="idx" class="quick-row">
-                <span class="quick-text">{{ phrase }}</span>
-                <button class="quick-send-btn" @click="sendQuickPhrase(phrase)">发送</button>
-              </div>
-            </div>
-            <div class="quick-add-bar">
-              <input
-                v-model="newPhraseDraft"
-                type="text"
-                class="quick-add-input"
-                placeholder="新增快捷场控语..."
-                @keyup.enter="addCustomPhrase"
-              />
-              <button
-                class="quick-add-btn"
-                :disabled="!newPhraseDraft.trim()"
-                @click="addCustomPhrase"
-              >
-                添加
-              </button>
-            </div>
-          </div>
           </div>
         </section>
       </main>
@@ -342,10 +271,6 @@
           <button :class="['col-tab', { active: commentFilter === 'all' }]" @click="commentFilter = 'all'">
             <span>讨论区</span>
             <span class="tab-cnt num-tabular">{{ totalCount }}</span>
-          </button>
-          <button :class="['col-tab', { active: commentFilter === 'featured' }]" @click="commentFilter = 'featured'">
-            <span>已标精选</span>
-            <span class="tab-cnt num-tabular">{{ featuredCount }}</span>
           </button>
           <button :class="['col-tab', { active: commentFilter === 'deleted' }]" @click="commentFilter = 'deleted'">
             <span>已删除</span>
@@ -385,7 +310,6 @@
               'chat-item',
               {
                 'is-host': cmt.role === 'host' || cmt.role === 'assistant',
-                'is-featured': cmt.featured && !cmt.deleted,
                 'is-deleted': cmt.deleted,
                 'has-ops': !!cmt.deleted || cmt.role === 'member'
               }
@@ -405,7 +329,6 @@
                 <span v-else-if="cmt.role === 'assistant'" class="chat-role is-assistant">小助理</span>
                 <span class="chat-time num-tabular">{{ cmt.time }}</span>
 
-                <span v-if="cmt.featured && !cmt.deleted" class="status-flag is-featured-flag">已标精选</span>
                 <span v-if="cmt.deleted" class="status-flag">已删除</span>
               </div>
 
@@ -417,12 +340,6 @@
               </div>
 
               <div v-if="!cmt.deleted && cmt.role === 'member'" class="chat-ops-row">
-                <button
-                  :class="['act-btn', { 'is-active': cmt.featured }]"
-                  @click="actions.toggleCommentFeatured(meeting.id, cmt.id)"
-                >
-                  {{ cmt.featured ? '取消精选' : '标为精选' }}
-                </button>
                 <button class="act-btn" @click="actions.deleteLiveComment(meeting.id, cmt.id)">删评</button>
                 <button class="act-btn" @click="actions.toggleMuteLiveUser(meeting.id, cmt.user)">
                   {{ isUserMuted(cmt.user) ? '解禁' : '禁言' }}
@@ -527,29 +444,13 @@ const statusLabel = computed(() => {
 const elapsedSec = ref(1248);
 let timerId: ReturnType<typeof setInterval> | null = null;
 
-const ROLE_FILTER_OPTIONS = [
-  { key: 'all' as const, label: '全部' },
-  { key: 'member' as const, label: '会员' },
-  { key: 'guest' as const, label: '访客' }
-];
-const roleDropdownOpen = ref(false);
-const roleDropdownRef = ref<HTMLElement | null>(null);
-
-const onDocClick = (e: MouseEvent) => {
-  if (roleDropdownOpen.value && roleDropdownRef.value && !roleDropdownRef.value.contains(e.target as Node)) {
-    roleDropdownOpen.value = false;
-  }
-};
-
 onMounted(() => {
-  document.addEventListener('click', onDocClick);
   timerId = setInterval(() => {
     if (meeting.value.status === 'live') elapsedSec.value += 1;
   }, 1000);
 });
 
 onBeforeUnmount(() => {
-  document.removeEventListener('click', onDocClick);
   if (timerId) clearInterval(timerId);
 });
 
@@ -561,18 +462,11 @@ const elapsedLabel = computed(() => {
   return `${h}:${m}:${sec}`;
 });
 
-// 中栏工具切换
-const activeTool = ref<'data' | 'quick'>('data');
+// 中栏看板状态
 const hoveredChartIdx = ref<number | null>(null);
-const quickPhrases = ref([
-  '欢迎进入闭门直播间，有疑问欢迎在讨论区提出',
-  '本场配套 PPT 与数据测算表已上传专栏，欢迎研读',
-  '主讲老师正在集中梳理观点，稍后进入互动答疑'
-]);
-const newPhraseDraft = ref('');
 
 // 右栏讨论控制
-const commentFilter = ref<'all' | 'featured' | 'deleted'>('all');
+const commentFilter = ref<'all' | 'deleted'>('all');
 const searchText = ref('');
 const replyRole = ref<'assistant' | 'host'>('assistant');
 const replyDraft = ref('');
@@ -580,7 +474,6 @@ const replyDraft = ref('');
 // 左栏观众控制
 const audienceTab = ref<'all' | 'online' | 'offline' | 'muted'>('all');
 const audienceSearch = ref('');
-const audienceRoleFilter = ref<'all' | 'member' | 'guest'>('all');
 
 const isUserMuted = (name: string) => (meeting.value.mutedUsers || []).includes(name);
 
@@ -655,7 +548,6 @@ const filteredAudience = computed(() => {
     if (audienceTab.value === 'online' && !person.online) return false;
     if (audienceTab.value === 'offline' && person.online) return false;
     if (audienceTab.value === 'muted' && !person.muted) return false;
-    if (audienceRoleFilter.value !== 'all' && person.roleType !== audienceRoleFilter.value) return false;
     if (q && !person.name.toLowerCase().includes(q)) return false;
     return true;
   });
@@ -664,7 +556,6 @@ const filteredAudience = computed(() => {
 // 观看数据看板 & 折线图计算
 const commentsList = computed(() => meeting.value.liveComments || []);
 const totalCount = computed(() => commentsList.value.filter(c => !c.deleted).length);
-const featuredCount = computed(() => commentsList.value.filter(c => c.featured && !c.deleted).length);
 const deletedCount = computed(() => commentsList.value.filter(c => !!c.deleted).length);
 const uniqueCommentUsers = computed(() => new Set(commentsList.value.map(c => c.user)).size);
 
@@ -749,7 +640,6 @@ const filteredComments = computed(() => {
   const q = searchText.value.trim().toLowerCase();
   return commentsList.value.filter(c => {
     if (commentFilter.value === 'all' && c.deleted) return false;
-    if (commentFilter.value === 'featured' && (!c.featured || c.deleted)) return false;
     if (commentFilter.value === 'deleted' && !c.deleted) return false;
     if (q && !c.user.toLowerCase().includes(q) && !c.content.toLowerCase().includes(q)) return false;
     return true;
@@ -778,18 +668,6 @@ const submitReply = () => {
   if (!replyDraft.value.trim()) return;
   actions.sendAdminLiveComment(meeting.value.id, replyRole.value, replyDraft.value);
   replyDraft.value = '';
-};
-
-const sendQuickPhrase = (phrase: string) => {
-  actions.sendAdminLiveComment(meeting.value.id, 'assistant', phrase);
-};
-
-const addCustomPhrase = () => {
-  const txt = newPhraseDraft.value.trim();
-  if (!txt) return;
-  quickPhrases.value.unshift(txt);
-  newPhraseDraft.value = '';
-  actions.showToast('已添加快捷场控语');
 };
 
 const copyWatchUrl = () => {
@@ -1062,85 +940,6 @@ const goBack = () => {
   border-bottom: 1px solid var(--cn-border);
 }
 
-.role-dropdown {
-  position: relative;
-  flex-shrink: 0;
-}
-
-.role-trigger {
-  height: 28px;
-  padding: 0 8px 0 10px;
-  border: 1px solid var(--cn-border);
-  border-radius: 6px;
-  background: var(--cn-surface);
-  color: var(--cn-ink-2);
-  font-size: 12px;
-  font-weight: 500;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 5px;
-  cursor: pointer;
-  transition: border-color 0.14s ease;
-}
-.role-trigger:hover,
-.role-trigger.is-open {
-  border-color: #9ca3af;
-  color: var(--cn-ink-1);
-}
-
-.role-chevron {
-  color: #9ca3af;
-  transition: transform 0.15s ease;
-}
-.role-chevron.is-rotated {
-  transform: rotate(180deg);
-}
-
-.role-menu {
-  position: absolute;
-  top: calc(100% + 4px);
-  right: 0;
-  min-width: 92px;
-  background: var(--cn-surface);
-  border: 1px solid var(--cn-border);
-  border-radius: 8px;
-  box-shadow: 0 10px 24px -6px rgba(17, 24, 39, 0.14);
-  padding: 4px;
-  z-index: 40;
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-
-.role-option {
-  width: 100%;
-  height: 28px;
-  padding: 0 8px;
-  border: none;
-  border-radius: 5px;
-  background: transparent;
-  color: var(--cn-ink-2);
-  font-size: 12px;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  cursor: pointer;
-}
-.role-option:hover {
-  background: var(--cn-inset);
-}
-.role-option.active {
-  background: var(--cn-inset);
-  color: var(--cn-ink-1);
-  font-weight: 600;
-}
-
-.role-check {
-  font-size: 11px;
-  color: var(--cn-ink-1);
-}
-
 .audience-list {
   flex: 1;
   overflow-y: auto;
@@ -1388,7 +1187,7 @@ const goBack = () => {
   gap: 12px;
 }
 
-/* 合并工具栏与工作区卡片 */
+/* 观看数据卡片 */
 .ops-card {
   flex: 1;
   min-height: 0;
@@ -1400,38 +1199,19 @@ const goBack = () => {
   overflow: hidden;
 }
 
-.ops-tabs {
+.ops-card-head {
   display: flex;
   align-items: center;
-  gap: 20px;
   padding: 0 16px;
   height: 40px;
   border-bottom: 1px solid var(--cn-border);
   flex-shrink: 0;
 }
 
-.ops-tab {
-  position: relative;
-  height: 100%;
-  padding: 0 2px;
-  border: none;
-  border-bottom: 2px solid transparent;
-  background: transparent;
-  color: var(--cn-ink-3);
+.ops-card-title {
   font-size: 12.5px;
-  font-weight: 500;
-  display: inline-flex;
-  align-items: center;
-  cursor: pointer;
-  transition: color 0.14s ease;
-}
-.ops-tab:hover {
-  color: var(--cn-ink-1);
-}
-.ops-tab.active {
-  color: var(--cn-ink-1);
   font-weight: 600;
-  border-bottom-color: var(--cn-primary);
+  color: var(--cn-ink-1);
 }
 
 .ops-body {
@@ -1453,7 +1233,7 @@ const goBack = () => {
 
 .kpi-strip {
   display: grid;
-  grid-template-columns: 1.25fr repeat(4, minmax(0, 1fr));
+  grid-template-columns: 1.25fr repeat(3, minmax(0, 1fr));
   gap: 10px;
   flex-shrink: 0;
 }
@@ -1676,97 +1456,6 @@ const goBack = () => {
   color: var(--cn-ink-3);
 }
 
-/* 快捷发送 */
-.quick-panel {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  flex: 1;
-  min-height: 0;
-}
-
-.quick-list {
-  flex: 1;
-  min-height: 0;
-  overflow-y: auto;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-
-.quick-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 8px 10px;
-  border-radius: 7px;
-  background: var(--cn-inset);
-}
-
-.quick-text {
-  font-size: 12.5px;
-  color: var(--cn-ink-2);
-}
-
-.quick-send-btn {
-  height: 24px;
-  padding: 0 10px;
-  border-radius: 5px;
-  border: 1px solid var(--cn-border);
-  background: var(--cn-surface);
-  color: var(--cn-ink-1);
-  font-size: 11.5px;
-  font-weight: 500;
-  flex-shrink: 0;
-  cursor: pointer;
-}
-.quick-send-btn:hover {
-  background: var(--cn-primary);
-  border-color: var(--cn-primary);
-  color: #ffffff;
-}
-
-.quick-add-bar {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.quick-add-input {
-  flex: 1;
-  height: 34px;
-  box-sizing: border-box;
-  border: 1px solid var(--cn-border);
-  border-radius: 6px;
-  background: var(--cn-surface);
-  padding: 0 10px;
-  font-size: 12.5px;
-  color: var(--cn-ink-1);
-  outline: none;
-}
-
-.quick-add-btn {
-  height: 34px;
-  box-sizing: border-box;
-  padding: 0 14px;
-  border-radius: 6px;
-  border: 1px solid var(--cn-border);
-  background: var(--cn-surface);
-  color: var(--cn-ink-1);
-  font-size: 12.5px;
-  font-weight: 500;
-  cursor: pointer;
-  flex-shrink: 0;
-}
-.quick-add-btn:hover:not(:disabled) {
-  background: var(--cn-inset);
-}
-.quick-add-btn:disabled {
-  opacity: 0.4;
-  cursor: not-allowed;
-}
-
 /* ==================== 右栏：极简克制讨论区 ==================== */
 .mute-switch-label {
   display: inline-flex;
@@ -1912,10 +1601,6 @@ const goBack = () => {
   margin-left: auto;
   background: var(--cn-inset);
   color: var(--cn-ink-3);
-}
-.status-flag.is-featured-flag {
-  color: #059669;
-  background: #ecfdf5;
 }
 .status-flag.is-danger-flag {
   background: #fef2f2;

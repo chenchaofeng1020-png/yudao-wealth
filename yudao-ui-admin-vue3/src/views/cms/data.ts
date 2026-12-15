@@ -544,7 +544,7 @@ const genCourseOrders = (count: number, amount: number): LivePurchaseOrderRecord
     id: `TR202611${pad((i % 28) + 1)}${pad((i * 7) % 24)}${pad((i * 13) % 60)}${pad((i * 137) % 100000, 5)}`,
     user: names[i % names.length],
     amount,
-    paidAt: `11-${pad((i % 28) + 1)} ${pad((i * 7) % 24)}:${pad((i * 13) % 60)}`,
+    paidAt: `2026-11-${pad((i % 28) + 1)} ${pad((i * 7) % 24)}:${pad((i * 13) % 60)}`,
     status: (i + 1) % 9 === 0 ? 'refunded' : 'paid'
   } as LivePurchaseOrderRecord));
 };
@@ -757,7 +757,7 @@ export const tencentMeetingsMock: TencentMeetingRecord[] = [
     title: '【盘后直播】收盘快评：缩量反弹下的主线确认与仓位应对',
     columnTag: '市场行情',
     columnId: 'col-ai-5',
-    summary: '——',
+    summary: '<h3>核心议题导览</h3><ul><li><strong>缩量反弹研判：</strong>结合两市量能与北向资金流向，区分超跌反抽与主线切换。</li><li><strong>仓位与应对策略：</strong>梳理高股息底仓与算力成长方向的高低切换触发信号。</li></ul><blockquote>欢迎在直播间讨论区留下关注个股或板块，主讲人将在答疑环节集中回应。</blockquote>',
     creator: '志诚',
     creatorAvatar: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=150&auto=format&fit=crop&q=80',
     status: 'live',
@@ -1457,13 +1457,17 @@ tencentMeetingsMock.forEach((m, idx) => {
     { timeLabel: '00:55:00', title: '四季度仓位结构与风险控制答疑' }
   ];
 
+  const baseDateStr = String((m.actualStartTime && m.actualStartTime !== '——' ? m.actualStartTime : m.scheduledStartTime) || '2026-11-20 20:00');
+  const meetingYear = /^\d{4}/.test(baseDateStr) ? baseDateStr.slice(0, 4) : '2026';
+  const meetingDay = /^\d{4}-\d{2}-\d{2}/.test(baseDateStr) ? baseDateStr.slice(0, 10) : `${meetingYear}-11-20`;
+
   const reserveUsers = ['陈一鸣', '林若水', '周子昂', '何小风', 'Wendy', '老周', '大熊', '阿May'];
   m.reservations = reserveUsers.map((u, rIdx) => ({
     id: `res-${m.id}-${rIdx + 1}`,
     user: u,
     phone: genMockPhone(u),
     memberRole: rIdx % 4 === 3 ? '普通用户' : '年度会员',
-    reservedAt: `09-${pad2(15 + (rIdx % 10))} ${pad2(10 + rIdx)}:${pad2((rIdx * 13) % 60)}`,
+    reservedAt: `${meetingYear}-09-${pad2(15 + (rIdx % 10))} ${pad2(10 + rIdx)}:${pad2((rIdx * 13) % 60)}`,
     remindSent: true,
     attendance: m.status === 'upcoming'
       ? 'absent'
@@ -1476,7 +1480,6 @@ tencentMeetingsMock.forEach((m, idx) => {
 
   if (m.status === 'finished') {
     m.whitelist = ['陈博（嘉宾）', '小助理-安安'];
-    const day = String((m.actualStartTime && m.actualStartTime !== '——' ? m.actualStartTime : m.scheduledStartTime) || '2026-11-20 20:00').slice(5, 10);
     const amount = m.replayPrice ?? 59;
     const orderUsers = ['峰哥', '岚姐', '森林', '一v莉', '秋单', 'Wendy', '老周', '阿May', '大熊', '可乐', 'Lisa', '老猫', '一鸣', '南希', '青龙', '小满'];
     const orderCount = 22 + ((idx * 5) % 12);
@@ -1486,7 +1489,7 @@ tencentMeetingsMock.forEach((m, idx) => {
       user: orderUsers[n % orderUsers.length],
       phone: genMockPhone(orderUsers[n % orderUsers.length]),
       amount,
-      paidAt: `${day} ${pad2(20 + (n % 3))}:${pad2((n * 17) % 60)}`,
+      paidAt: `${meetingDay} ${pad2(20 + (n % 3))}:${pad2((n * 17) % 60)}`,
       status: (n + 1) % 9 === 0 ? 'refunded' : 'paid'
     } as LivePurchaseOrderRecord));
     const viewUsers = ['峰哥', 'Wendy', '老周', '岚姐', '大熊', '可乐', 'Lisa', '森林', '老猫', '南希', '一鸣', '青龙'];
@@ -1495,6 +1498,8 @@ tencentMeetingsMock.forEach((m, idx) => {
     m.viewRecords = Array.from({ length: viewCount }, (_, n) => {
       const source: LiveViewRecord['source'] = n % 4 === 0 ? 'both' : n % 3 === 2 ? 'replay' : 'live';
       const user = viewUsers[n % viewUsers.length];
+      const userCommentCnt = (m.liveComments || []).filter(c => c.user === user && !c.deleted).length;
+      const likes = ((n * 3 + idx) % 12) + 1;
       return {
         id: `lv-${m.id}-${n + 1}`,
         user,
@@ -1505,27 +1510,36 @@ tencentMeetingsMock.forEach((m, idx) => {
         watchDuration: source === 'both'
           ? `1小时${pad2(10 + (n * 5) % 25)}分钟`
           : `${pad2(18 + ((n * 9) % 40))}分钟`,
-        interactionsCount: (n % 4) + 1,
+        likesCount: likes,
+        commentsCount: userCommentCnt,
+        interactionsCount: likes + userCommentCnt,
         lastWatchAt: source === 'live'
-          ? `${day} ${pad2(20 + (n % 2))}:${pad2((n * 13) % 60)}`
-          : `12-${pad2(((n + idx) % 8) + 1)} ${pad2(19 + (n % 3))}:${pad2((n * 23) % 60)}`
+          ? `${meetingDay} ${pad2(20 + (n % 2))}:${pad2((n * 13) % 60)}`
+          : `${meetingYear}-12-${pad2(((n + idx) % 8) + 1)} ${pad2(19 + (n % 3))}:${pad2((n * 23) % 60)}`
       };
     });
   } else if (m.status === 'live') {
     const viewUsers = ['峰哥', 'Wendy', '老周', '岚姐', '大熊', '可乐', 'Lisa', '森林'];
     const terminals: LiveViewRecord['terminal'][] = ['移动 H5', 'PC Web', 'iOS App'];
     const viewCount = 5 + ((idx * 3) % 4);
-    m.viewRecords = Array.from({ length: viewCount }, (_, n) => ({
-      id: `lv-${m.id}-${n + 1}`,
-      user: viewUsers[n % viewUsers.length],
-      phone: genMockPhone(viewUsers[n % viewUsers.length]),
-      userRole: '年度会员',
-      source: 'live',
-      terminal: terminals[n % terminals.length],
-      watchDuration: `${pad2(8 + ((n * 9) % 40))}分钟`,
-      interactionsCount: (n % 3) + 1,
-      lastWatchAt: '今天 ' + pad2(20 + (n % 2)) + ':' + pad2((n * 17) % 60)
-    }));
+    m.viewRecords = Array.from({ length: viewCount }, (_, n) => {
+      const user = viewUsers[n % viewUsers.length];
+      const userCommentCnt = (m.liveComments || []).filter(c => c.user === user && !c.deleted).length;
+      const likes = ((n * 5 + idx) % 15) + 1;
+      return {
+        id: `lv-${m.id}-${n + 1}`,
+        user,
+        phone: genMockPhone(user),
+        userRole: '年度会员',
+        source: 'live',
+        terminal: terminals[n % terminals.length],
+        watchDuration: `${pad2(8 + ((n * 9) % 40))}分钟`,
+        likesCount: likes,
+        commentsCount: userCommentCnt,
+        interactionsCount: likes + userCommentCnt,
+        lastWatchAt: `${meetingDay} ${pad2(20 + (n % 2))}:${pad2((n * 17) % 60)}`
+      };
+    });
   }
 });
 

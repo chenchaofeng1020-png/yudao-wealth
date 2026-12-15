@@ -349,58 +349,32 @@
         </div>
       </main>
 
-      <!-- 右侧：给主讲看的清爽提问面板 -->
+      <!-- 右侧：给主讲看的实时讨论面板 -->
       <aside v-if="!sideCollapsed" class="qa-drawer-col">
         <div class="qa-tabs">
-          <button
-            :class="['qa-tab', { active: sideTab === 'featured' }]"
-            @click="sideTab = 'featured'"
-          >
-            <span>精选提问</span>
-            <span class="qa-count num-tabular">{{ featuredComments.length }}</span>
-          </button>
-          <button
-            :class="['qa-tab', { active: sideTab === 'all' }]"
-            @click="sideTab = 'all'"
-          >
-            <span>全部讨论</span>
+          <div class="qa-tab active" style="cursor: default;">
+            <span>实时讨论</span>
             <span class="qa-count num-tabular">{{ activeComments.length }}</span>
-          </button>
+          </div>
         </div>
 
         <div class="qa-list">
           <div
-            v-for="(cmt, idx) in displayedComments"
+            v-for="cmt in activeComments"
             :key="cmt.id"
-            :class="[
-              'qa-card',
-              {
-                'is-featured': cmt.featured && !answeredMap[cmt.id],
-                'is-answered': !!answeredMap[cmt.id],
-                'is-self': cmt.role === 'host'
-              }
-            ]"
+            :class="['qa-card', { 'is-self': cmt.role === 'host' }]"
           >
             <div class="qa-card-head">
-              <span v-if="sideTab === 'featured'" class="qa-order num-tabular">#{{ idx + 1 }}</span>
               <span v-if="cmt.role === 'host'" class="qa-badge is-host">主讲</span>
               <span v-else-if="cmt.role === 'assistant'" class="qa-badge is-assistant">小助理</span>
               <span class="qa-user">{{ cmt.user }}</span>
               <span class="qa-time num-tabular">{{ cmt.time }}</span>
-
-              <button
-                v-if="sideTab === 'featured'"
-                class="qa-done-btn"
-                @click="toggleAnswered(cmt.id)"
-              >
-                {{ answeredMap[cmt.id] ? '已回答' : '标记已答' }}
-              </button>
             </div>
             <div class="qa-content">{{ cmt.content }}</div>
           </div>
 
-          <div v-if="displayedComments.length === 0" class="qa-empty">
-            {{ sideTab === 'featured' ? '暂无精选提问' : '暂无讨论内容' }}
+          <div v-if="activeComments.length === 0" class="qa-empty">
+            暂无讨论内容
           </div>
         </div>
 
@@ -457,10 +431,8 @@ const cameraOn = ref(true);
 const micOn = ref(true);
 const quality = ref<'1080P' | '720P'>('1080P');
 const sideCollapsed = ref(false);
-const sideTab = ref<'featured' | 'all'>('featured');
 const showObsPopover = ref(false);
 const replyDraft = ref('');
-const answeredMap = reactive<Record<string, boolean>>({});
 const slideIndex = ref(0);
 const elapsedSec = ref(1248);
 const micBars = ref([4, 9, 6]);
@@ -591,7 +563,7 @@ const handlePptFileChange = (e: Event) => {
       },
       {
         title: `${baseName} · 问答与总结页`,
-        subtitle: '第 3 页内容预览 · 可结合右侧小助理精选提问逐条回复',
+        subtitle: '第 3 页内容预览 · 可结合右侧实时讨论区互动答疑',
         metrics: [
           { label: '协同模式', value: 'PPT + 人像', note: '支持画中画四角切换' },
           { label: '交互联动', value: '已同步', note: '支持左右分屏对照讲解' },
@@ -693,18 +665,6 @@ onBeforeUnmount(() => {
 const activeComments = computed(() =>
   (meeting.value.liveComments || []).filter(c => !c.deleted)
 );
-
-const featuredComments = computed(() =>
-  activeComments.value.filter(c => c.featured)
-);
-
-const displayedComments = computed(() =>
-  sideTab.value === 'featured' ? featuredComments.value : activeComments.value
-);
-
-const toggleAnswered = (id: string) => {
-  answeredMap[id] = !answeredMap[id];
-};
 
 const cyclePipCorner = () => {
   const order: ('br' | 'tr' | 'bl' | 'tl')[] = ['br', 'tr', 'bl', 'tl'];
@@ -1655,15 +1615,6 @@ const downloadObsPreset = () => {
   border-radius: 10px;
   padding: 12px;
   transition: opacity 0.15s ease;
-}
-
-.qa-card.is-featured {
-  border-color: rgba(245, 158, 11, 0.36);
-  background: rgba(245, 158, 11, 0.07);
-}
-
-.qa-card.is-answered {
-  opacity: 0.48;
 }
 
 .qa-card.is-self {

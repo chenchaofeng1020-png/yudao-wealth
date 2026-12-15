@@ -1,6 +1,6 @@
 <template>
   <div class="live-page-root" ref="pageRootRef">
-    <!-- ==================== 视图 A：回放详情与 AI 纪要内页 ==================== -->
+    <!-- ==================== 视图 A：回放详情内页 ==================== -->
     <div v-if="activeReplay" class="replay-detail-view animate-fade-in">
       <header class="detail-nav-bar">
         <button class="btn-back-list" @click="closeReplayDetail">
@@ -105,7 +105,7 @@
                   {{
                     isWithin7Days(activeReplay)
                       ? '开通星球会员即可免费畅享每周实时直播与 7 天内新上架回放，或按单场价格直接购买。'
-                      : '直播回放上架 7 天内会员免费，超过 7 天后支持单场购买，解锁后可永久回看视频与完整纪要。'
+                      : '直播回放上架 7 天内会员免费，超过 7 天后支持单场购买，解锁后可永久回看视频。'
                   }}
                 </p>
                 <div class="locked-btn-group">
@@ -145,28 +145,26 @@
             </div>
           </div>
 
-          <!-- 会议纪要（Markdown 富文本） -->
+          <!-- 直播简介 -->
           <div class="detail-minutes-section">
             <div class="minutes-section-head">
-              <h3 class="minutes-section-title">直播纪要</h3>
+              <h3 class="minutes-section-title">直播简介</h3>
             </div>
 
-            <blockquote class="minutes-summary-quote">
-              {{ activeReplay.summary }}
-            </blockquote>
-
             <div
-              v-if="activeReplay.minutesMarkdown"
+              v-if="activeReplay.summary && activeReplay.summary !== '——'"
               class="minutes-doc-body"
-              :class="{ 'is-locked-blur': !canWatchReplay(activeReplay) }"
-              v-html="renderMinutes(activeReplay.minutesMarkdown)"
+              v-html="renderMinutes(activeReplay.summary)"
             ></div>
+            <blockquote v-else class="minutes-summary-quote">
+              暂无直播简介
+            </blockquote>
 
             <div v-if="!canWatchReplay(activeReplay)" class="minutes-paywall-card">
               <div class="paywall-card-inner">
-                <div class="paywall-card-title">解锁本场完整回放与全部投研纪要</div>
+                <div class="paywall-card-title">解锁本场完整回放</div>
                 <p class="paywall-card-sub">
-                  包含 {{ activeReplay.recordDuration || '1小时38分钟' }} 高清实盘推演录播及完整会议纪要，购买后永久有效
+                  包含 {{ activeReplay.recordDuration || '1小时38分钟' }} 高清实盘推演录播，购买后永久有效
                 </p>
                 <div class="paywall-card-btns">
                   <button
@@ -202,7 +200,7 @@
 
             <template v-if="activeReplay.isPurchased">
               <div class="access-hero-title is-free">已购买 · 永久有效</div>
-              <p class="access-hero-desc">可不限次数观看高清录播与完整纪要。</p>
+              <p class="access-hero-desc">可不限次数观看本场高清录播视频。</p>
             </template>
 
             <template v-else-if="isWithin7Days(activeReplay)">
@@ -683,19 +681,15 @@
             </div>
           </div>
 
-          <!-- 直播详情（富文本内容区：与后台富文本/Markdown 编辑器打通） -->
+          <!-- 直播简介（与后台富文本简介打通） -->
           <div class="detail-minutes-section">
             <div class="minutes-section-head">
-              <h3 class="minutes-section-title">直播详情</h3>
+              <h3 class="minutes-section-title">直播简介</h3>
             </div>
-
-            <blockquote v-if="activeLiveRoom.summary" class="minutes-summary-quote">
-              {{ activeLiveRoom.summary }}
-            </blockquote>
 
             <div
               class="minutes-doc-body"
-              v-html="renderMinutes(activeLiveRoom.minutesMarkdown || defaultLiveDetailMarkdown)"
+              v-html="renderMinutes(activeLiveRoom.summary && activeLiveRoom.summary !== '——' ? activeLiveRoom.summary : defaultLiveDetailMarkdown)"
             ></div>
           </div>
         </div>
@@ -999,7 +993,7 @@
                 </div>
 
                 <button v-if="spotlightMode === 'featured_replay'" class="btn-stage-cta">
-                  <span>观看回放与纪要</span>
+                  <span>观看回放</span>
                   <svg class="cta-arrow" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4">
                     <line x1="5" y1="12" x2="19" y2="12"></line>
                     <polyline points="12 5 19 12 12 19"></polyline>
@@ -1232,8 +1226,8 @@
             <p class="checkout-rule-tip">
               {{
                 isWithin7Days(purchasingReplay)
-                  ? `本场回放尚在上架 7 天会员免费期内（上架第 ${purchasingReplay.daysSinceShelf || 1} 天），开通会员即可免费观看；单场购买后账号永久有效，包含完整高清回放与核心会议纪要。`
-                  : `本场回放上架已满 ${purchasingReplay.daysSinceShelf} 天（超过 7 天会员免费期），单场购买后账号永久有效，包含完整高清回放与核心会议纪要。`
+                  ? `本场回放尚在上架 7 天会员免费期内（上架第 ${purchasingReplay.daysSinceShelf || 1} 天），开通会员即可免费观看；单场购买后账号永久有效，可随时观看完整高清回放。`
+                  : `本场回放上架已满 ${purchasingReplay.daysSinceShelf} 天（超过 7 天会员免费期），单场购买后账号永久有效，可随时观看完整高清回放。`
               }}
             </p>
 
@@ -1275,7 +1269,7 @@ import { appState, actions } from '@/stores/community';
 import { renderMarkdown } from '@/utils/markdown';
 import type { TencentMeetingRecord } from '@/types';
 
-// 纪要渲染：后台富文本保存的内容为 HTML（以标签开头），直接展示；纯 Markdown 文本走解析器
+// 富文本 / Markdown 内容渲染
 const renderMinutes = (src?: string): string => {
   if (!src) return '';
   return src.trimStart().startsWith('<') ? src : renderMarkdown(src);
@@ -1675,7 +1669,7 @@ const defaultLiveDetailMarkdown = `### 直播内容导览
 2. **持仓与应对策略**：给出明确的观察指标、风险边界与仓位管理参考。
 3. **直播间实时互动**：欢迎在右侧讨论区留下问题，主讲人将在分享间隙及答疑环节集中回应。
 
-> 直播采用腾讯云高清推流，直播结束后将自动生成高清回放与完整文字纪要。`;
+> 直播采用腾讯云高清推流，直播结束后将自动生成高清回放。`;
 
 // 直播间控制条：清晰度 / 全屏（mock 演示）
 const liveQualityOptions = ['标清 720P', '高清 1080P'];

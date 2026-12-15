@@ -37,48 +37,61 @@
       <!-- 2. Controls & Filters Toolbar -->
       <div class="filters-toolbar-row">
         <div class="filter-dropdown-group">
-          <!-- Filter 1: 主讲人 -->
-          <div class="select-wrapper">
-            <select v-model="filterCreator" class="filter-select">
-              <option value="">全部主讲人</option>
-              <option v-for="name in creatorOptions" :key="name" :value="name">{{ name }}</option>
-            </select>
-            <span class="select-arrow">▾</span>
-          </div>
+          <div
+            v-for="f in filterConfigs"
+            :key="f.key"
+            class="filter-dropdown"
+            @click.stop
+          >
+            <button
+              type="button"
+              :class="['filter-trigger', { 'is-open': openFilterKey === f.key, 'has-value': !!f.model.value }]"
+              @click="toggleFilterMenu(f.key)"
+            >
+              <span class="filter-trigger-label">{{ f.currentLabel }}</span>
+              <svg
+                :class="['filter-chevron', { 'is-rotated': openFilterKey === f.key }]"
+                width="13"
+                height="13"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2.1"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+              >
+                <polyline points="6 9 12 15 18 9" />
+              </svg>
+            </button>
 
-          <!-- Filter 3: Live Status -->
-          <div class="select-wrapper">
-            <select v-model="filterStatus" class="filter-select">
-              <option value="">选择直播状态</option>
-              <option value="upcoming">待开播</option>
-              <option value="live">直播中</option>
-              <option value="interrupted">信号中断</option>
-              <option value="finished">已结束</option>
-              <option value="cancelled">已取消</option>
-            </select>
-            <span class="select-arrow">▾</span>
-          </div>
-
-          <!-- Filter 4: 回放状态 -->
-          <div class="select-wrapper">
-            <select v-model="filterShelf" class="filter-select">
-              <option value="">全部回放状态</option>
-              <option value="on">已上架</option>
-              <option value="pending">待上架</option>
-              <option value="off">已下架</option>
-            </select>
-            <span class="select-arrow">▾</span>
-          </div>
-
-          <!-- Filter 5: 直播分类 -->
-          <div class="select-wrapper">
-            <select v-model="filterColumn" class="filter-select">
-              <option value="">选择分类</option>
-              <option v-for="cat in appState.liveCategories" :key="cat" :value="cat">
-                {{ cat }}
-              </option>
-            </select>
-            <span class="select-arrow">▾</span>
+            <transition name="filter-pop">
+              <div v-if="openFilterKey === f.key" class="filter-menu">
+                <button
+                  v-for="opt in f.options"
+                  :key="opt.value || '__all__'"
+                  type="button"
+                  :class="['filter-option', { active: f.model.value === opt.value }]"
+                  @click="selectFilterOption(f, opt.value)"
+                >
+                  <span>{{ opt.label }}</span>
+                  <svg
+                    v-if="f.model.value === opt.value"
+                    class="filter-check"
+                    width="13"
+                    height="13"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2.4"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                  >
+                    <polyline points="20 6 9 17 4 12" />
+                  </svg>
+                </button>
+              </div>
+            </transition>
           </div>
 
           <!-- Search Input -->
@@ -90,7 +103,7 @@
             <input
               v-model="searchKeyword"
               type="text"
-              placeholder="搜索直播标题、主讲人或嘉宾..."
+              placeholder="搜索直播标题或主讲人..."
               class="search-text-input"
             />
             <span v-if="searchKeyword" class="clear-search-btn" @click="searchKeyword = ''">✕</span>
@@ -105,40 +118,48 @@
         </button>
       </div>
 
-      <!-- 3. 精简 7 列直播场次列表（去流名称与横竖屏冗余，免横向滚动） -->
+      <!-- 3. 精简 10 列直播场次列表 -->
       <div class="table-card-wrapper">
         <table class="meeting-records-table is-clean-table">
           <thead>
             <tr>
-              <th style="min-width: 320px;">直播信息</th>
-              <th style="min-width: 112px;">主讲人</th>
+              <th class="col-live-info">直播信息</th>
+              <th style="min-width: 92px;">分类</th>
+              <th style="min-width: 108px;">主讲人</th>
               <th style="min-width: 140px;">开播时间</th>
-              <th style="min-width: 124px;">直播状态</th>
-              <th style="min-width: 150px;">回放与售价</th>
-              <th style="min-width: 108px;">预约 / 观看</th>
+              <th style="min-width: 100px;">直播状态</th>
+              <th style="min-width: 96px;">回放状态</th>
+              <th style="min-width: 88px;">录播售价</th>
+              <th style="min-width: 92px;">预约人数</th>
+              <th style="min-width: 108px;">实际观看人数</th>
               <th class="col-actions" style="min-width: 120px;">操作</th>
             </tr>
           </thead>
           <tbody>
             <tr v-for="meeting in paginatedMeetings" :key="meeting.id" class="table-data-row">
-              <!-- 直播信息（16:9 缩略封面 + 标题 + 分类 / 嘉宾微标签） -->
-              <td>
-                <div class="live-info-cell" @click="openDetailPage(meeting)">
+              <!-- 直播信息（16:9 缩略封面 + 固定宽标题截断） -->
+              <td class="col-live-info">
+                <div
+                  class="live-info-cell"
+                  @click="openDetailPage(meeting)"
+                  @mouseenter="showTitleTooltip($event, meeting.title)"
+                  @mouseleave="hideTitleTooltip"
+                >
                   <img
                     :src="meeting.cover || DEFAULT_LIVE_COVER"
                     class="live-row-thumb"
                     alt="封面"
                   />
                   <div class="live-row-meta">
-                    <div class="topic-title-text" :title="meeting.title">{{ meeting.title }}</div>
-                    <div class="live-row-tags">
-                      <span v-if="meeting.columnTag" class="row-mini-tag">{{ meeting.columnTag }}</span>
-                      <span v-if="meeting.guests?.length" class="row-guest-tag">
-                        嘉宾：{{ meeting.guests.map(g => g.name).join('、') }}
-                      </span>
-                    </div>
+                    <div class="topic-title-text">{{ meeting.title }}</div>
                   </div>
                 </div>
+              </td>
+
+              <!-- 分类 -->
+              <td>
+                <span v-if="meeting.columnTag" class="category-cell-text">{{ meeting.columnTag }}</span>
+                <span v-else class="cell-empty-text">—</span>
               </td>
 
               <!-- 主讲人 -->
@@ -167,37 +188,38 @@
                   <span :class="['status-text', 'text-' + meeting.status]">
                     {{ getStatusLabel(meeting.status) }}
                   </span>
-                  <span v-if="meeting.status === 'live' && meeting.watchCount" class="live-inline-cnt">
-                    {{ meeting.watchCount }}在线
-                  </span>
                 </div>
               </td>
 
-              <!-- 回放与售价 -->
+              <!-- 回放状态 -->
               <td>
-                <div class="replay-price-cell">
-                  <span v-if="meeting.status === 'finished' && meeting.recordStatus === 'processing'" class="shelf-state-tag shelf-processing">
-                    录制中
-                  </span>
-                  <template v-else-if="getShelfState(meeting)">
-                    <span :class="['shelf-state-tag', 'shelf-' + getShelfState(meeting)]">
-                      {{ getShelfLabel(meeting) }}
-                    </span>
-                    <template v-if="meeting.isOnShelf === true && meeting.replayPrice">
-                      <span class="price-cell-text num-highlight">¥{{ meeting.replayPrice }}</span>
-                      <span v-if="(meeting.daysSinceShelf ?? 99) < 7" class="free-remain-chip">
-                        免剩{{ Math.max(1, 7 - (meeting.daysSinceShelf || 0)) }}天
-                      </span>
-                    </template>
-                  </template>
-                  <span v-else class="cell-empty-text">—</span>
-                </div>
+                <span v-if="meeting.status === 'finished' && meeting.recordStatus === 'processing'" class="shelf-state-tag shelf-processing">
+                  录制中
+                </span>
+                <span v-else-if="getShelfState(meeting)" :class="['shelf-state-tag', 'shelf-' + getShelfState(meeting)]">
+                  {{ getShelfLabel(meeting) }}
+                </span>
+                <span v-else class="cell-empty-text">—</span>
               </td>
 
-              <!-- 预约 / 观看 -->
+              <!-- 售价 -->
+              <td>
+                <span v-if="meeting.autoSaveRecord !== false && meeting.replayPrice != null && meeting.replayPrice > 0" class="price-cell-text num-highlight">
+                  ¥{{ meeting.replayPrice }}
+                </span>
+                <span v-else-if="meeting.autoSaveRecord !== false && meeting.replayPrice === 0" class="price-cell-text">
+                  免费
+                </span>
+                <span v-else class="cell-empty-text">—</span>
+              </td>
+
+              <!-- 预约人数 -->
               <td>
                 <span class="num-cell-text num-highlight">{{ meeting.reservedCount || 0 }}</span>
-                <span class="cell-empty-text"> / </span>
+              </td>
+
+              <!-- 实际观看人数 -->
+              <td>
                 <span class="num-cell-text num-highlight">{{ meeting.watchCount || 0 }}</span>
               </td>
 
@@ -333,7 +355,7 @@
     </main>
     </template>
 
-    <!-- 直播详情二级页面：场次概要卡 + 4大纯业务 Tab（开播与分享 / 权限与互动 / 回放与纪要 / 直播数据） -->
+    <!-- 直播详情二级页面：场次概要卡 + 3大纯业务 Tab（开播与推流 / 回放设置 / 数据复盘） -->
     <template v-if="detailView && !formView && activeDetailMeeting">
     <header class="cms-header-bar detail-topbar">
       <div class="detail-crumb">
@@ -370,41 +392,107 @@
     </header>
 
     <main class="live-main-container is-detail-canvas">
-      <!-- 场次概览条 -->
-      <section class="detail-summary-strip">
-        <img :src="activeDetailMeeting.cover || DEFAULT_LIVE_COVER" class="detail-thumb" alt="直播封面" />
-        <div class="detail-kv-grid">
-          <div class="kv-cell">
-            <span class="kv-k">主讲人</span>
-            <span class="kv-v">{{ activeDetailMeeting.creator }}</span>
+      <!-- 场次概览卡（收起态精简核心信息 + 展开态两栏对齐展示完整建场配置） -->
+      <section class="detail-summary-card">
+        <div class="detail-summary-strip">
+          <img :src="activeDetailMeeting.cover || DEFAULT_LIVE_COVER" class="detail-thumb" alt="直播封面" />
+          <div class="detail-strip-main">
+            <div class="detail-strip-title">{{ activeDetailMeeting.title }}</div>
+            <div class="detail-kv-row">
+              <div class="kv-cell">
+                <span class="kv-k">主讲人</span>
+                <span class="kv-v">{{ activeDetailMeeting.creator }}</span>
+              </div>
+              <div class="kv-cell">
+                <span class="kv-k">分类</span>
+                <span class="kv-v">{{ activeDetailMeeting.columnTag || '未分类' }}</span>
+              </div>
+              <div class="kv-cell">
+                <span class="kv-k">预计开播</span>
+                <span class="kv-v num-tabular">{{ activeDetailMeeting.scheduledStartTime }}</span>
+              </div>
+              <div class="kv-cell">
+                <span class="kv-k">小助理</span>
+                <span class="kv-v">{{ (activeDetailMeeting.assistants || []).slice(0, 1).join('、') || '未指派' }}</span>
+              </div>
+            </div>
           </div>
-          <div class="kv-cell">
-            <span class="kv-k">分类</span>
-            <span class="kv-v">{{ activeDetailMeeting.columnTag || '未分类' }}</span>
-          </div>
-          <div class="kv-cell">
-            <span class="kv-k">预计开播</span>
-            <span class="kv-v num-tabular">{{ activeDetailMeeting.scheduledStartTime }}</span>
-          </div>
-          <div class="kv-cell">
-            <span class="kv-k">小助理</span>
-            <span class="kv-v">{{ (activeDetailMeeting.assistants || []).join('、') || '未指派' }}</span>
-          </div>
-          <div class="kv-cell">
-            <span class="kv-k">嘉宾记录</span>
-            <span class="kv-v">
-              {{ activeDetailMeeting.guests?.length ? activeDetailMeeting.guests.map(g => g.name).join('、') : '无' }}
-            </span>
-          </div>
-          <div class="kv-cell">
-            <span class="kv-k">预约 / 观看</span>
-            <span class="kv-v num-tabular">
-              {{ activeDetailMeeting.reservedCount || 0 }} 人预约 · {{ activeDetailMeeting.watchCount || 0 }} 人观看
-            </span>
+          <div class="detail-strip-side">
+            <button
+              type="button"
+              :class="['dt-btn dt-btn-toggle', { 'is-open': detailInfoExpanded }]"
+              @click="detailInfoExpanded = !detailInfoExpanded"
+            >
+              <span>{{ detailInfoExpanded ? '收起' : '完整信息' }}</span>
+              <svg
+                :class="['toggle-chevron', { 'is-rotated': detailInfoExpanded }]"
+                width="13"
+                height="13"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2.1"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              >
+                <polyline points="6 9 12 15 18 9" />
+              </svg>
+            </button>
+            <button class="dt-btn" @click="openShareModal(activeDetailMeeting)">分享推广</button>
           </div>
         </div>
-        <div class="detail-strip-side">
-          <button class="dt-btn" @click="openShareModal(activeDetailMeeting)">分享推广</button>
+
+        <!-- 展开态：完整建场明细 + 通栏富文本直播简介 -->
+        <div v-if="detailInfoExpanded" class="detail-full-info">
+          <div class="full-info-grid">
+            <div class="fi-cell">
+              <span class="fi-label">观看权限</span>
+              <div class="fi-val-wrap">
+                <span class="fi-strong">
+                  {{ activeDetailMeeting.accessScope === 'all_users' ? '全部星友' : '仅付费会员' }}
+                </span>
+                <span class="fi-note">
+                  {{ activeDetailMeeting.accessScope === 'all_users' ? '含未付费注册用户' : '含星主、合伙人、嘉宾' }}
+                </span>
+              </div>
+            </div>
+
+            <div v-if="activeDetailMeeting.accessScope !== 'all_users'" class="fi-cell">
+              <span class="fi-label">额外白名单</span>
+              <div class="fi-val-wrap">
+                <template v-if="activeDetailMeeting.whitelist?.length">
+                  <span v-for="w in activeDetailMeeting.whitelist" :key="w" class="fi-chip">{{ w }}</span>
+                </template>
+                <span v-else class="fi-empty">未添加</span>
+              </div>
+            </div>
+
+            <div class="fi-cell">
+              <span class="fi-label">特邀嘉宾</span>
+              <div class="fi-val-wrap">
+                <template v-if="activeDetailMeeting.guests?.length">
+                  <span v-for="(g, gIdx) in activeDetailMeeting.guests" :key="gIdx" class="fi-guest-pill">
+                    <strong>{{ g.name }}</strong>
+                    <span v-if="g.title" class="fi-guest-title">· {{ g.title }}</span>
+                  </span>
+                </template>
+                <span v-else class="fi-empty">无</span>
+              </div>
+            </div>
+
+            <div class="fi-cell">
+              <span class="fi-label">互动开关</span>
+              <div class="fi-val-wrap">
+                <span class="fi-val">讨论区 · 连击点赞 · 播前预约（默认开启）</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="full-info-summary">
+            <div class="fi-summary-head">直播简介</div>
+            <div v-if="renderedDetailSummaryHtml" class="fi-summary-doc" v-html="renderedDetailSummaryHtml"></div>
+            <div v-else class="fi-summary-empty">暂未填写直播简介</div>
+          </div>
         </div>
       </section>
 
@@ -414,11 +502,8 @@
           <span v-if="activeDetailMeeting.status === 'live'" class="wb-live-dot"></span>
           开播与推流
         </button>
-        <button :class="['wb-tab-btn', { active: workspaceTab === 'access' }]" @click="workspaceTab = 'access'">
-          权限与互动
-        </button>
         <button :class="['wb-tab-btn', { active: workspaceTab === 'replay' }]" @click="workspaceTab = 'replay'">
-          回放与纪要
+          回放设置
         </button>
         <button :class="['wb-tab-btn', { active: workspaceTab === 'analytics' }]" @click="workspaceTab = 'analytics'">
           数据复盘
@@ -513,98 +598,7 @@
         </section>
       </div>
 
-      <!-- ==================== TAB 2：权限与互动 ==================== -->
-      <div v-else-if="workspaceTab === 'access'" class="dt-panel-stack">
-        <section class="dt-card">
-          <div class="dt-card-head">
-            <span class="dt-card-title">观看权限与人员</span>
-            <span class="dt-head-note">回放上架 {{ activeDetailMeeting.replayFreeDays ?? 7 }} 天内会员免费</span>
-          </div>
-          <div class="dt-card-body dt-access-rows">
-            <div class="dt-field-row">
-              <span class="dt-field-label">直播可见范围</span>
-              <div class="dt-field-col">
-                <div class="scope-seg-group">
-                  <button
-                    v-for="opt in ACCESS_SCOPE_OPTIONS"
-                    :key="opt.key"
-                    type="button"
-                    :class="['scope-seg-btn', { active: (activeDetailMeeting.accessScope || 'paid_members') === opt.key }]"
-                    @click="setDetailAccessScope(opt.key)"
-                  >
-                    {{ opt.label }}
-                  </button>
-                </div>
-                <div class="form-hint">
-                  {{ getAccessScopeHint(activeDetailMeeting.accessScope || 'paid_members') }}
-                </div>
-              </div>
-            </div>
-
-            <div class="dt-field-row">
-              <span class="dt-field-label">本场小助理</span>
-              <div class="member-chips">
-                <span v-for="(name, idx) in (activeDetailMeeting.assistants || [])" :key="name + idx" class="member-chip is-clean">
-                  <span class="av av-neutral">{{ name.slice(0, 1) }}</span>
-                  {{ name }}
-                  <span class="rm" title="移除小助理" @click="removeDetailAssistant(idx)">✕</span>
-                </span>
-                <button class="chip-add" @click="openMemberPickerFor('detail-assistant')">＋ 指派小助理</button>
-              </div>
-            </div>
-
-            <div v-if="(activeDetailMeeting.accessScope || 'paid_members') === 'paid_members'" class="dt-field-row">
-              <span class="dt-field-label">额外白名单</span>
-              <div class="member-chips">
-                <span v-for="(name, idx) in (activeDetailMeeting.whitelist || [])" :key="name + idx" class="member-chip is-clean">
-                  <span class="av av-neutral">{{ name.slice(0, 1) }}</span>
-                  {{ name }}
-                  <span class="rm" title="移出白名单" @click="removeDetailWhitelist(idx)">✕</span>
-                </span>
-                <button class="chip-add" @click="openMemberPickerFor('detail-whitelist')">＋ 添加成员</button>
-              </div>
-            </div>
-          </div>
-        </section>
-
-        <section class="dt-card">
-          <div class="dt-card-head">
-            <span class="dt-card-title">互动控制</span>
-          </div>
-          <div class="dt-switch-list">
-            <label class="dt-switch-row">
-              <div>
-                <div class="dt-sw-title">开启讨论区</div>
-                <div class="dt-sw-sub">允许观众在直播间讨论区提问发言</div>
-              </div>
-              <input v-model="activeDetailMeeting.chatEnabled" type="checkbox" @change="actions.showToast('讨论区开关已更新')" />
-            </label>
-            <label class="dt-switch-row">
-              <div>
-                <div class="dt-sw-title">开启连击点赞</div>
-                <div class="dt-sw-sub">展示互动点赞入口与累计点赞数</div>
-              </div>
-              <input v-model="activeDetailMeeting.likeEnabled" type="checkbox" @change="actions.showToast('点赞开关已更新')" />
-            </label>
-            <label class="dt-switch-row">
-              <div>
-                <div class="dt-sw-title">开启播前预约</div>
-                <div class="dt-sw-sub">在预告期展示预约与开播提醒按钮</div>
-              </div>
-              <input v-model="activeDetailMeeting.reserveEnabled" type="checkbox" @change="actions.showToast('预约开关已更新')" />
-            </label>
-            <label class="dt-switch-row">
-              <div>
-                <div class="dt-sw-title is-warn">全体禁言</div>
-                <div class="dt-sw-sub">仅主讲人与小助理可发送讨论消息</div>
-              </div>
-              <input :checked="!!activeDetailMeeting.allMuted" type="checkbox" @change="actions.toggleAllMuted(activeDetailMeeting.id)" />
-            </label>
-          </div>
-        </section>
-      </div>
-
-      <!-- ==================== TAB 4：数据复盘 ==================== -->
+      <!-- ==================== TAB 3：数据复盘 ==================== -->
       <div v-else-if="workspaceTab === 'analytics'" class="dt-panel-stack">
         <!-- 1. 极简 6 列核心指标带 -->
         <section class="dt-card">
@@ -716,7 +710,7 @@
                     <td class="purchase-mono">{{ order.phone || '—' }}</td>
                     <td class="purchase-mono">{{ order.id }}</td>
                     <td class="num-highlight">¥{{ order.amount }}</td>
-                    <td class="purchase-mono">{{ order.paidAt }}</td>
+                    <td class="purchase-mono">{{ formatFullYearTime(order.paidAt) }}</td>
                     <td>
                       <span :class="['pay-tag', order.status === 'paid' ? 'pay-ok' : 'pay-refund']">
                         {{ order.status === 'paid' ? '已支付' : '已退款' }}
@@ -764,7 +758,7 @@
             <template v-else>
               <table v-if="audienceTotal > 0" class="purchase-table">
                 <thead>
-                  <tr><th>用户</th><th>手机号</th><th>身份</th><th>预约时间</th><th>观看方式</th><th>终端</th><th>观看时长</th><th>互动</th><th>最近观看</th><th>操作</th></tr>
+                  <tr><th>用户</th><th>手机号</th><th>身份</th><th>预约时间</th><th>观看方式</th><th>终端</th><th>观看时长</th><th>点赞次数</th><th>评论条数</th><th>最近观看</th><th>操作</th></tr>
                 </thead>
                 <tbody>
                   <tr v-for="row in paginatedAudienceRows" :key="row.key">
@@ -776,7 +770,7 @@
                     </td>
                     <td class="purchase-mono">{{ row.phone || '—' }}</td>
                     <td>{{ row.role }}</td>
-                    <td class="purchase-mono">{{ row.isReserved ? row.reservedAt : '—' }}</td>
+                    <td class="purchase-mono">{{ row.isReserved ? formatFullYearTime(row.reservedAt) : '—' }}</td>
                     <td>
                       <span v-if="row.source" class="dt-source-tag">
                         {{ row.source === 'both' ? '直播+回放' : row.source === 'live' ? '直播' : '回放' }}
@@ -785,8 +779,19 @@
                     </td>
                     <td>{{ row.terminal || '—' }}</td>
                     <td class="num-highlight">{{ row.watchDuration || '—' }}</td>
-                    <td class="num-highlight">{{ row.source ? `${row.interactions} 次` : '—' }}</td>
-                    <td class="purchase-mono">{{ row.lastWatchAt || '—' }}</td>
+                    <td class="num-highlight">{{ row.source ? row.likesCount : '—' }}</td>
+                    <td>
+                      <button
+                        v-if="row.commentsCount > 0"
+                        type="button"
+                        class="comment-count-link num-highlight"
+                        @click="openAudienceCommentsDrawer(row)"
+                      >
+                        {{ row.commentsCount }} 条
+                      </button>
+                      <span v-else class="cell-empty-text">{{ row.source ? '0' : '—' }}</span>
+                    </td>
+                    <td class="purchase-mono">{{ row.lastWatchAt ? formatFullYearTime(row.lastWatchAt) : '—' }}</td>
                     <td>
                       <button class="op-link-btn" @click="openMemberDetail(row.user)">会员</button>
                     </td>
@@ -825,19 +830,16 @@
         </section>
       </div>
 
-      <!-- ==================== TAB 3：回放与纪要 ==================== -->
+      <!-- ==================== TAB 2：回放设置 ==================== -->
       <div v-else-if="workspaceTab === 'replay'" class="dt-panel-stack">
         <!-- 卡 1：直观回放视频预览 + 极简配置 -->
         <section class="dt-card">
           <div class="dt-card-head">
             <span class="dt-card-title">回放视频与设置</span>
-            <span v-if="getShelfState(activeDetailMeeting)" :class="['shelf-state-tag', 'shelf-' + getShelfState(activeDetailMeeting)]">
-              {{ getShelfLabel(activeDetailMeeting) }}
-            </span>
           </div>
 
           <div class="dt-card-body replay-simple-grid">
-            <!-- 左：直观 16:9 回放预览窗 -->
+            <!-- 左：16:9 片源状态与视频预览 -->
             <div class="replay-visual-col">
               <div
                 v-if="activeDetailMeeting.recordStatus === 'ready'"
@@ -861,16 +863,23 @@
               </div>
 
               <div v-else class="replay-empty-box">
-                <div class="replay-empty-title">
-                  暂无回放视频
+                <div class="replay-empty-icon">
+                  <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                    <rect x="2" y="5" width="15" height="14" rx="2.5" />
+                    <polygon points="22 8 17 11.5 17 12.5 22 16 22 8" />
+                  </svg>
                 </div>
-                <div class="replay-empty-sub">
-                  {{ activeDetailMeeting.autoSaveRecord === false ? '本场未开启自动保存云端录播' : '下播后由腾讯云自动录制并同步至云点播' }}
-                </div>
+                <div class="replay-empty-title">{{ replaySourceGuide.title }}</div>
+                <div class="replay-empty-sub">{{ replaySourceGuide.desc }}</div>
               </div>
 
-              <div v-if="activeDetailMeeting.autoSaveRecord !== false" class="replay-source-ops">
+              <div class="replay-source-bar">
+                <span class="replay-source-meta">
+                  <span :class="['replay-source-dot', replaySourceGuide.dotClass]"></span>
+                  <span>{{ replaySourceGuide.barLabel }}</span>
+                </span>
                 <button
+                  v-if="activeDetailMeeting.autoSaveRecord !== false"
                   class="dt-btn dt-btn-sm"
                   @click="actions.fixReplayRecordSource(activeDetailMeeting.id)"
                 >
@@ -879,185 +888,111 @@
               </div>
             </div>
 
-            <!-- 右：精简回放上架与价格设置 -->
+            <!-- 右：发布控制 + 权益定价 -->
             <div class="replay-form-col">
-              <div class="replay-shelf-row">
-                <div>
-                  <div class="replay-shelf-title">
-                    上架状态：{{ getShelfState(activeDetailMeeting) === 'on' ? '已上架展示' : getShelfState(activeDetailMeeting) === 'off' ? '已下架' : '待上架' }}
+              <!-- 上架状态与主动作 -->
+              <div :class="['replay-shelf-row', { 'is-on': getShelfState(activeDetailMeeting) === 'on' }]">
+                <div class="replay-shelf-info">
+                  <div class="replay-shelf-headline">
+                    <span class="replay-shelf-title">{{ replayShelfSummary.title }}</span>
+                    <span v-if="getShelfState(activeDetailMeeting)" :class="['shelf-state-tag', 'shelf-' + getShelfState(activeDetailMeeting)]">
+                      {{ getShelfLabel(activeDetailMeeting) }}
+                    </span>
                   </div>
-                  <div class="replay-shelf-sub">
-                    <template v-if="getShelfState(activeDetailMeeting) !== 'pending'">
-                      首次上架 {{ activeDetailMeeting.shelfTime || '—' }} · 会员限免至 {{ getFreeUntilLabel(activeDetailMeeting) }}
-                    </template>
-                    <template v-else>
-                      上架后计算 {{ replayEditForm.replayFreeDays }} 天会员限免，超时需单场购买
-                    </template>
-                  </div>
+                  <div class="replay-shelf-sub">{{ replayShelfSummary.sub }}</div>
                 </div>
-                <button
-                  v-if="getShelfState(activeDetailMeeting) === 'on'"
-                  class="dt-btn dt-btn-sm dt-btn-danger"
-                  @click="handleUnshelf(activeDetailMeeting)"
-                >
-                  下架回放
-                </button>
-                <button
-                  v-else-if="activeDetailMeeting.status === 'finished' && activeDetailMeeting.recordStatus === 'ready'"
-                  class="dt-btn dt-btn-sm dt-btn-primary"
-                  @click="getShelfState(activeDetailMeeting) === 'off' ? confirmReshelf(activeDetailMeeting) : handleDetailShelf(activeDetailMeeting)"
-                >
-                  {{ getShelfState(activeDetailMeeting) === 'off' ? '重新上架' : '上架回放' }}
-                </button>
-              </div>
 
-              <div class="form-row">
-                <span class="form-label">限免天数</span>
-                <div class="form-ctrl free-days-row">
-                  <span class="price-input-wrap">
-                    <input v-model.number="replayEditForm.replayFreeDays" type="number" min="0" max="365" class="form-input price-input is-day-input" />
-                    <span class="day-suffix">天</span>
-                  </span>
-                  <div class="quick-days-chips">
-                    <button v-for="d in [0, 7, 15, 30]" :key="d" type="button" :class="['qtime-chip', { active: replayEditForm.replayFreeDays === d }]" @click="replayEditForm.replayFreeDays = d">
-                      {{ d === 0 ? '不限免' : `${d} 天` }}
-                    </button>
-                  </div>
+                <div class="replay-shelf-act">
+                  <button
+                    v-if="getShelfState(activeDetailMeeting) === 'on'"
+                    class="dt-btn dt-btn-sm dt-btn-danger"
+                    @click="handleUnshelf(activeDetailMeeting)"
+                  >
+                    下架回放
+                  </button>
+                  <button
+                    v-else-if="activeDetailMeeting.status === 'finished' && activeDetailMeeting.recordStatus === 'ready'"
+                    class="dt-btn dt-btn-sm dt-btn-primary"
+                    @click="getShelfState(activeDetailMeeting) === 'off' ? confirmReshelf(activeDetailMeeting) : handleDetailShelf(activeDetailMeeting)"
+                  >
+                    {{ getShelfState(activeDetailMeeting) === 'off' ? '重新上架' : '上架回放' }}
+                  </button>
+                  <button v-else class="dt-btn dt-btn-sm" disabled>
+                    暂不可上架
+                  </button>
                 </div>
               </div>
 
-              <div class="form-row">
-                <span class="form-label">回放价格</span>
-                <div class="form-ctrl price-edit-row">
-                  <span class="price-input-wrap">
-                    <span class="price-prefix">¥</span>
-                    <input v-model.number="replayEditForm.replayPrice" type="number" min="0" class="form-input price-input" placeholder="0 为免费" />
-                  </span>
-                  <span class="price-mid">划线原价</span>
-                  <span class="price-input-wrap">
-                    <span class="price-prefix">¥</span>
-                    <input v-model.number="replayEditForm.originPrice" type="number" min="0" class="form-input price-input" />
-                  </span>
+              <!-- 权益与定价表单 -->
+              <div class="replay-config-card">
+                <div class="replay-field-row">
+                  <span class="replay-field-label">会员限免</span>
+                  <div class="replay-field-ctrl free-days-row">
+                    <div class="quick-days-seg">
+                      <button
+                        v-for="d in [0, 7, 15, 30]"
+                        :key="d"
+                        type="button"
+                        :class="['seg-day-btn', { active: replayEditForm.replayFreeDays === d }]"
+                        @click="replayEditForm.replayFreeDays = d"
+                      >
+                        {{ d === 0 ? '不限免' : `${d}天` }}
+                      </button>
+                    </div>
+                    <span class="price-input-wrap">
+                      <input
+                        v-model.number="replayEditForm.replayFreeDays"
+                        type="number"
+                        min="0"
+                        max="365"
+                        class="form-input price-input is-day-input no-spinner"
+                      />
+                      <span class="day-suffix">天</span>
+                    </span>
+                  </div>
                 </div>
-              </div>
 
-              <div class="replay-save-bar">
-                <button class="dt-btn dt-btn-primary" @click="saveReplayConfig">保存回放设置</button>
-              </div>
-            </div>
-          </div>
-        </section>
+                <div class="replay-field-row">
+                  <span class="replay-field-label">回放价格</span>
+                  <div class="replay-field-ctrl price-edit-row">
+                    <span class="price-input-wrap">
+                      <span class="price-prefix">¥</span>
+                      <input
+                        v-model.number="replayEditForm.replayPrice"
+                        type="number"
+                        min="0"
+                        class="form-input price-input no-spinner"
+                        placeholder="0 为免费"
+                      />
+                    </span>
+                    <span class="price-mid">划线原价</span>
+                    <span class="price-input-wrap">
+                      <span class="price-prefix">¥</span>
+                      <input
+                        v-model.number="replayEditForm.originPrice"
+                        type="number"
+                        min="0"
+                        class="form-input price-input no-spinner"
+                        placeholder="选填"
+                      />
+                    </span>
+                  </div>
+                </div>
 
-        <!-- 卡 2：富文本直播纪要编辑器 -->
-        <section class="dt-card" v-if="activeDetailMeeting.status !== 'cancelled'">
-          <div class="dt-card-head">
-            <span class="dt-card-title">直播纪要</span>
-            <button class="dt-btn dt-btn-sm dt-btn-primary" @click="saveMinutes">保存纪要</button>
-          </div>
-          <div class="dt-card-body minutes-rich-grid">
-            <div class="form-group is-rich-box">
-              <div class="rich-toolbar">
-                <button type="button" title="撤销" @mousedown.prevent="execRichCmd('undo')">↺</button>
-                <button type="button" title="重做" @mousedown.prevent="execRichCmd('redo')">↻</button>
-                <span class="rich-divider"></span>
-                <button type="button" title="加粗" @mousedown.prevent="execRichCmd('bold')"><strong>B</strong></button>
-                <button type="button" title="斜体" @mousedown.prevent="execRichCmd('italic')"><em>I</em></button>
-                <button type="button" title="下划线" @mousedown.prevent="execRichCmd('underline')"><u>U</u></button>
-                <button type="button" title="删除线" @mousedown.prevent="execRichCmd('strikeThrough')"><s>S</s></button>
-                <span class="rich-divider"></span>
-                <button type="button" title="章节标题" @mousedown.prevent="execRichCmd('formatBlock', 'h2')">H2</button>
-                <button type="button" title="小节标题" @mousedown.prevent="execRichCmd('formatBlock', 'h3')">H3</button>
-                <button type="button" title="正文段落" @mousedown.prevent="execRichCmd('formatBlock', 'p')">正文</button>
-                <span class="rich-divider"></span>
-                <button type="button" title="无序列表" @mousedown.prevent="execRichCmd('insertUnorderedList')">• 列表</button>
-                <button type="button" title="有序列表" @mousedown.prevent="execRichCmd('insertOrderedList')">1. 列表</button>
-                <button type="button" title="引用" @mousedown.prevent="execRichCmd('formatBlock', 'blockquote')">引用</button>
-                <span class="rich-divider"></span>
-                <button type="button" title="插入链接" @mousedown.prevent="insertMinutesLink">链接</button>
-                <button type="button" title="插入图片" @mousedown.prevent="handleMinutesImageButton">
-                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                    <rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/>
+                <div class="replay-rule-banner">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <circle cx="12" cy="12" r="10" />
+                    <line x1="12" y1="16" x2="12" y2="12" />
+                    <line x1="12" y1="8" x2="12.01" y2="8" />
                   </svg>
-                </button>
-                <span class="rich-divider"></span>
-                <button type="button" title="清除格式" @mousedown.prevent="execRichCmd('removeFormat')">清除格式</button>
+                  <span>{{ replayRulePreviewText }}</span>
+                </div>
+
+                <div class="replay-save-bar">
+                  <button class="dt-btn dt-btn-primary" @click="saveReplayConfig">保存回放设置</button>
+                </div>
               </div>
-
-              <input
-                ref="minutesImageInputRef"
-                type="file"
-                accept="image/*"
-                multiple
-                style="display: none"
-                @change="handleMinutesImageFilesChange"
-              />
-
-              <div
-                ref="richEditorRef"
-                class="rich-editor is-minutes-rich"
-                contenteditable="true"
-                data-placeholder="输入直播纪要内容，支持标题、列表、引用与贴图..."
-                @input="onRichInput"
-                @paste="handleMinutesPaste"
-              ></div>
             </div>
-
-            <!-- 右侧：手机端实时预览 -->
-            <aside class="minutes-preview-col">
-              <div class="phone-preview-shell is-minutes-preview">
-                <div class="phone-nav-bar">
-                  <span>✕</span>
-                  <span class="phone-nav-title">回放与纪要</span>
-                  <span>•••</span>
-                </div>
-
-                <div class="phone-player-16x9">
-                  <img :src="activeDetailMeeting.cover || DEFAULT_LIVE_COVER" class="phone-player-cover" alt="预览画面" />
-                  <div class="phone-player-scrim"></div>
-                  <span class="phone-player-spec">
-                    {{ activeDetailMeeting.recordStatus === 'ready' ? (activeDetailMeeting.recordDuration || '回放') : '16:9 横屏' }}
-                  </span>
-                  <div class="phone-player-bottom">
-                    <div class="phone-player-time">{{ activeDetailMeeting.creator }}</div>
-                  </div>
-                </div>
-
-                <div class="phone-tabs">
-                  <button
-                    type="button"
-                    :class="['phone-tab', { active: minutesPreviewTab === 'minutes' }]"
-                    @click="minutesPreviewTab = 'minutes'"
-                  >
-                    纪要
-                  </button>
-                  <button
-                    type="button"
-                    :class="['phone-tab', { active: minutesPreviewTab === 'intro' }]"
-                    @click="minutesPreviewTab = 'intro'"
-                  >
-                    简介
-                  </button>
-                </div>
-
-                <div class="phone-body">
-                  <template v-if="minutesPreviewTab === 'minutes'">
-                    <div class="phone-live-title">{{ activeDetailMeeting.title }}</div>
-                    <div v-if="renderedRichMinutesHtml" class="phone-rich-minutes" v-html="renderedRichMinutesHtml"></div>
-                    <div v-else class="phone-chat-off">输入直播纪要后，此处实时预览移动端排版效果</div>
-                  </template>
-                  <template v-else>
-                    <div class="phone-live-title">{{ activeDetailMeeting.title }}</div>
-                    <div class="phone-replay-meta num-tabular">
-                      回放 · {{ (replayEditForm.replayFreeDays ?? 7) > 0 ? `会员 ${replayEditForm.replayFreeDays} 天免费` : '无免费期' }} · {{ (replayEditForm.replayPrice ?? 0) > 0 ? `单购 ¥${replayEditForm.replayPrice}` : '免费' }}
-                    </div>
-                    <div class="phone-intro-divider"></div>
-                    <div class="phone-intro-text">
-                      <p>{{ activeDetailMeeting.summary || '暂无简介内容' }}</p>
-                    </div>
-                  </template>
-                </div>
-              </div>
-            </aside>
           </div>
         </section>
       </div>
@@ -1115,7 +1050,15 @@
             <div class="form-row">
               <span class="form-label">预计开播<span class="req">*</span></span>
               <div class="form-ctrl">
-                <input v-model="createForm.scheduledTime" type="text" class="form-input" placeholder="例如 2026-12-20 20:00" />
+                <el-date-picker
+                  v-model="createForm.scheduledTime"
+                  type="datetime"
+                  format="YYYY-MM-DD HH:mm"
+                  value-format="YYYY-MM-DD HH:mm"
+                  placeholder="请选择开播日期与时间（精确到分）"
+                  :clearable="false"
+                  class="live-datetime-picker"
+                />
                 <div class="quick-time-chips">
                   <button type="button" class="qtime-chip" @click="quickFillSchedule('tonight')">今晚 20:00</button>
                   <button type="button" class="qtime-chip" @click="quickFillSchedule('tomorrow')">明晚 20:00</button>
@@ -1195,77 +1138,27 @@
               <span class="form-label">本场小助理</span>
               <div class="form-ctrl">
                 <div class="member-chips">
-                  <span v-for="(name, idx) in createForm.assistants" :key="name + idx" class="member-chip">
+                  <span v-for="(name, idx) in createForm.assistants.slice(0, 1)" :key="name + idx" class="member-chip">
                     <img v-if="getMemberAvatar(name)" :src="getMemberAvatar(name)" class="av" :alt="name" />
                     <span v-else class="av av-fallback" :style="{ background: getChipColor(name) }">{{ name.slice(0, 1) }}</span>
                     {{ name }}
-                    <span class="rm" title="移除小助理" @click="createForm.assistants.splice(idx, 1)">✕</span>
+                    <span class="rm" title="移除小助理" @click="createForm.assistants = []">✕</span>
                   </span>
-                  <button type="button" class="chip-add" @click="openMemberPickerFor('create-assistant')">＋ 指派小助理</button>
+                  <button type="button" class="chip-add" @click="openMemberPickerFor('create-assistant')">
+                    {{ createForm.assistants.length ? '更换小助理' : '＋ 指派小助理' }}
+                  </button>
                 </div>
               </div>
             </div>
 
             <div class="form-row">
               <span class="form-label">互动开关</span>
-              <div class="form-ctrl" style="display: flex; gap: 18px; padding-top: 8px; font-size: 13px;">
-                <label style="cursor: pointer;"><input v-model="createForm.chatEnabled" type="checkbox" /> 开启讨论区</label>
-                <label style="cursor: pointer;"><input v-model="createForm.likeEnabled" type="checkbox" /> 开启连击点赞</label>
-                <label style="cursor: pointer;"><input v-model="createForm.reserveEnabled" type="checkbox" /> 开启播前预约</label>
+              <div class="form-ctrl locked-switches-row">
+                <label class="locked-check-label"><input :checked="true" type="checkbox" disabled /> 开启讨论区</label>
+                <label class="locked-check-label"><input :checked="true" type="checkbox" disabled /> 开启连击点赞</label>
+                <label class="locked-check-label"><input :checked="true" type="checkbox" disabled /> 开启播前预约</label>
               </div>
             </div>
-          </div>
-
-          <!-- 录播设置 -->
-          <div class="form-section detail-section">
-            <div class="form-section-title">录播设置</div>
-            <div class="form-row">
-              <span class="form-label">自动保存</span>
-              <div class="form-ctrl" style="padding-top: 7px;">
-                <label class="inline-switch-label">
-                  <input v-model="createForm.autoSaveRecord" type="checkbox" />
-                  <span>下播后自动保存云端录播</span>
-                </label>
-              </div>
-            </div>
-
-            <template v-if="createForm.autoSaveRecord">
-              <div class="form-row">
-                <span class="form-label">免费天数</span>
-                <div class="form-ctrl free-days-row">
-                  <span class="price-input-wrap">
-                    <input v-model.number="createForm.replayFreeDays" type="number" min="0" max="365" class="form-input price-input is-day-input" />
-                    <span class="day-suffix">天</span>
-                  </span>
-                  <div class="quick-days-chips">
-                    <button
-                      v-for="d in [0, 7, 15, 30]"
-                      :key="d"
-                      type="button"
-                      :class="['qtime-chip', { active: createForm.replayFreeDays === d }]"
-                      @click="createForm.replayFreeDays = d"
-                    >
-                      {{ d === 0 ? '不限免' : `${d} 天` }}
-                    </button>
-                  </div>
-                </div>
-              </div>
-
-              <div class="form-row">
-                <span class="form-label">录播价格</span>
-                <div class="form-ctrl price-edit-row">
-                  <span class="price-input-wrap">
-                    <span class="price-prefix">¥</span>
-                    <input v-model.number="createForm.replayPrice" type="number" min="0" class="form-input price-input" placeholder="0 为免费" />
-                  </span>
-                  <span class="price-mid">划线原价</span>
-                  <span class="price-input-wrap">
-                    <span class="price-prefix">¥</span>
-                    <input v-model.number="createForm.originPrice" type="number" min="0" class="form-input price-input" placeholder="选填" />
-                  </span>
-                </div>
-              </div>
-            </template>
           </div>
 
           <!-- 直播简介（富文本，放在表单最后） -->
@@ -1289,7 +1182,7 @@
                 <button type="button" title="有序列表" @mousedown.prevent="execRichCmd('insertOrderedList')">1. 列表</button>
                 <button type="button" title="引用" @mousedown.prevent="execRichCmd('formatBlock', 'blockquote')">引用</button>
                 <span class="rich-divider"></span>
-                <button type="button" title="插入链接" @mousedown.prevent="insertMinutesLink">链接</button>
+                <button type="button" title="插入链接" @mousedown.prevent="insertEditorLink">链接</button>
                 <button type="button" title="插入图片" @mousedown.prevent="handleSummaryImageButton">
                   <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                     <rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/>
@@ -1420,6 +1313,62 @@
       </div>
     </main>
     </template>
+
+    <!-- 直播标题超出截断悬浮提示 -->
+    <Teleport to="body">
+      <div
+        v-if="titleTooltip.visible"
+        class="live-title-tooltip"
+        :style="{ left: `${titleTooltip.x}px`, top: `${titleTooltip.y}px` }"
+      >
+        {{ titleTooltip.text }}
+      </div>
+    </Teleport>
+
+    <!-- 观众本场评论详情抽屉 -->
+    <Teleport to="body">
+      <transition name="drawer-slide">
+        <div v-if="showAudienceCommentsDrawer && commentDrawerTarget" class="cms-drawer-backdrop" @click.self="showAudienceCommentsDrawer = false">
+          <div class="cms-drawer-panel" style="width: min(500px, 94vw);">
+            <div class="cms-drawer-header">
+              <h3 class="drawer-h3">{{ commentDrawerTarget.user }} 的本场评论（{{ audienceDrawerComments.length }} 条）</h3>
+              <button class="modal-close-btn" @click="showAudienceCommentsDrawer = false">✕</button>
+            </div>
+
+            <div class="drawer-body">
+              <div class="cmt-drawer-user-bar">
+                <span class="creator-avatar creator-avatar-fallback is-neutral">{{ commentDrawerTarget.user.slice(0, 1) }}</span>
+                <div class="cmt-drawer-user-meta">
+                  <div class="cmt-drawer-user-name">
+                    <span>{{ commentDrawerTarget.user }}</span>
+                    <span class="cmt-drawer-role-tag">{{ commentDrawerTarget.role }}</span>
+                  </div>
+                  <div class="cmt-drawer-user-sub num-tabular">
+                    {{ commentDrawerTarget.phone || '—' }} · 最近观看 {{ commentDrawerTarget.lastWatchAt ? formatFullYearTime(commentDrawerTarget.lastWatchAt) : '—' }}
+                  </div>
+                </div>
+              </div>
+
+              <div v-if="audienceDrawerComments.length" class="cmt-drawer-list">
+                <div v-for="cmt in audienceDrawerComments" :key="cmt.id" :class="['cmt-drawer-item', { 'is-deleted': cmt.deleted }]">
+                  <div class="cmt-drawer-item-head">
+                    <span class="cmt-drawer-time num-tabular">{{ formatCommentTime(cmt.time) }}</span>
+                    <span v-if="cmt.deleted" class="cmt-drawer-flag is-del">已删除</span>
+                    <span v-else-if="cmt.blockedSensitive" class="cmt-drawer-flag is-warn">敏感词拦截</span>
+                  </div>
+                  <div class="cmt-drawer-content">{{ cmt.content }}</div>
+                </div>
+              </div>
+              <p v-else class="empty-msg" style="text-align: center; padding: 36px 0;">该用户本场暂无评论记录</p>
+            </div>
+
+            <div class="drawer-footer">
+              <button class="btn-cancel" @click="showAudienceCommentsDrawer = false">关闭</button>
+            </div>
+          </div>
+        </div>
+      </transition>
+    </Teleport>
 
     <!-- Modal 3: 分类设置（保存后生效，后台筛选与 C 端共用） -->
     <Teleport to="body">
@@ -1590,7 +1539,9 @@
                 :class="['member-picker-row', { checked: memberPickerSelected.includes(mb.name) }]"
                 @click="toggleMemberPicked(mb.name)"
               >
-                <span class="picker-check">{{ memberPickerSelected.includes(mb.name) ? '✓' : '' }}</span>
+                <span :class="['picker-check', { 'is-single': memberPickerTarget === 'create-assistant' }]">
+                  {{ memberPickerSelected.includes(mb.name) ? '✓' : '' }}
+                </span>
                 <img v-if="mb.avatar" :src="mb.avatar" class="member-picker-avatar" :alt="mb.name" />
                 <span v-else class="member-picker-avatar av-fallback" :style="{ background: getChipColor(mb.name) }">{{ mb.name.slice(0, 1) }}</span>
                 <span class="member-picker-name">{{ mb.name }}</span>
@@ -1598,12 +1549,16 @@
               </div>
               <p v-if="memberPickerCandidates.length === 0" class="empty-msg" style="text-align: center; margin: 8px 0;">未找到匹配的成员</p>
             </div>
-            <div class="form-hint">已在白名单中的成员会自动勾选，重复添加将被忽略</div>
+            <div class="form-hint">
+              {{ memberPickerTarget === 'create-assistant' ? '每场直播仅可指派 1 位小助理' : '已在白名单中的成员会自动勾选，重复添加将被忽略' }}
+            </div>
           </div>
 
           <div class="modal-footer">
             <button class="btn-cancel" @click="showMemberPicker = false">取消</button>
-            <button class="btn-submit" @click="confirmMemberPicker">添加{{ memberPickerSelected.length ? `（${memberPickerSelected.length}）` : '' }}</button>
+            <button class="btn-submit" @click="confirmMemberPicker">
+              {{ memberPickerTarget === 'create-assistant' ? '确定' : `添加${memberPickerSelected.length ? `（${memberPickerSelected.length}）` : ''}` }}
+            </button>
           </div>
         </div>
       </div>
@@ -1920,6 +1875,67 @@ const creatorOptions = computed(() =>
   Array.from(new Set(appState.tencentMeetings.map(m => m.creator).filter(Boolean)))
 );
 
+// 列表顶部自定义下拉筛选
+type FilterDropdownKey = 'creator' | 'status' | 'shelf' | 'column';
+const openFilterKey = ref<FilterDropdownKey | null>(null);
+
+const LIVE_STATUS_FILTER_OPTIONS = [
+  { label: '全部直播状态', value: '' },
+  { label: '待开播', value: 'upcoming' },
+  { label: '直播中', value: 'live' },
+  { label: '信号中断', value: 'interrupted' },
+  { label: '已结束', value: 'finished' },
+  { label: '已取消', value: 'cancelled' }
+];
+
+const SHELF_FILTER_OPTIONS = [
+  { label: '全部回放状态', value: '' },
+  { label: '已上架', value: 'on' },
+  { label: '待上架', value: 'pending' },
+  { label: '已下架', value: 'off' }
+];
+
+const filterConfigs = computed(() => {
+  const creatorList = [{ label: '全部主讲人', value: '' }, ...creatorOptions.value.map(c => ({ label: c, value: c }))];
+  const categoryList = [{ label: '全部分类', value: '' }, ...appState.liveCategories.map(cat => ({ label: cat, value: cat }))];
+  return [
+    {
+      key: 'creator' as const,
+      model: filterCreator,
+      options: creatorList,
+      currentLabel: filterCreator.value || '全部主讲人'
+    },
+    {
+      key: 'status' as const,
+      model: filterStatus,
+      options: LIVE_STATUS_FILTER_OPTIONS,
+      currentLabel: LIVE_STATUS_FILTER_OPTIONS.find(o => o.value === filterStatus.value)?.label || '全部直播状态'
+    },
+    {
+      key: 'shelf' as const,
+      model: filterShelf,
+      options: SHELF_FILTER_OPTIONS,
+      currentLabel: SHELF_FILTER_OPTIONS.find(o => o.value === filterShelf.value)?.label || '全部回放状态'
+    },
+    {
+      key: 'column' as const,
+      model: filterColumn,
+      options: categoryList,
+      currentLabel: filterColumn.value || '全部分类'
+    }
+  ];
+});
+
+const toggleFilterMenu = (key: FilterDropdownKey) => {
+  openMoreMenuId.value = null;
+  openFilterKey.value = openFilterKey.value === key ? null : key;
+};
+
+const selectFilterOption = (cfg: { model: { value: string } }, val: string) => {
+  cfg.model.value = val;
+  openFilterKey.value = null;
+};
+
 // 上架状态判定：已上架 / 已下架 / 待上架（已结束且录制已同步但未上架）
 const getShelfState = (m: TencentMeetingRecord): 'on' | 'off' | 'pending' | null => {
   if (m.status !== 'finished') return null;
@@ -1980,10 +1996,11 @@ const handleUnshelf = (m: TencentMeetingRecord) => {
   actions.unshelfMeetingReplay(m.id);
 };
 
-// ===== 直播详情页（4 大纯业务 Tab：开播与分享 / 权限与互动 / 回放与纪要 / 直播数据） =====
+// ===== 直播详情页（3 大纯业务 Tab：开播与推流 / 回放设置 / 数据复盘） =====
 const detailView = ref(false);
+const detailInfoExpanded = ref(false);
 const activeDetailMeeting = ref<TencentMeetingRecord | null>(null);
-const workspaceTab = ref<'launch' | 'access' | 'replay' | 'analytics'>('launch');
+const workspaceTab = ref<'launch' | 'replay' | 'analytics'>('launch');
 const detailTab = ref<'purchase' | 'viewReserve'>('purchase');
 const showObsAdvanced = ref(false);
 
@@ -2110,41 +2127,159 @@ const exportDetailTabCsv = () => {
   if (!m) return;
   if (detailTab.value === 'purchase') {
     const header = ['用户', '手机号', '订单号', '金额', '支付时间', '状态'];
-    const rows = (m.purchaseOrders || []).map(o => [o.user, o.phone || '—', o.id, String(o.amount), o.paidAt, o.status === 'paid' ? '已支付' : '已退款']);
+    const rows = (m.purchaseOrders || []).map(o => [o.user, o.phone || '—', o.id, String(o.amount), formatFullYearTime(o.paidAt), o.status === 'paid' ? '已支付' : '已退款']);
     downloadCsv(`${m.streamCode || m.id}_购买订单.csv`, [header, ...rows]);
   } else {
     // 观看/预约明细：与页面表格一致，预约与观看按用户合并为一张表
-    const header = ['用户', '手机号', '会员身份', '预约时间', '观看情况', '观看终端', '累计观看时长', '互动次数', '最近观看时间'];
+    const header = ['用户', '手机号', '会员身份', '预约时间', '观看情况', '观看终端', '累计观看时长', '点赞次数', '评论条数', '最近观看时间'];
     const rows = mergedAudienceRows.value.map(r => [
       r.user,
       r.phone || '—',
       r.role,
-      r.isReserved ? r.reservedAt : '未预约',
+      r.isReserved ? formatFullYearTime(r.reservedAt) : '未预约',
       r.source === 'both' ? '直播+回放' : r.source === 'live' ? '直播' : r.source === 'replay' ? '回放' : '预约未入场',
       r.terminal || '—',
       r.watchDuration || '—',
-      r.source ? String(r.interactions) : '—',
-      r.lastWatchAt || '—'
+      r.source ? String(r.likesCount) : '—',
+      r.source ? String(r.commentsCount) : '—',
+      r.lastWatchAt ? formatFullYearTime(r.lastWatchAt) : '—'
     ]);
     downloadCsv(`${m.streamCode || m.id}_观看预约明细.csv`, [header, ...rows]);
   }
 };
 
-// 纪要编辑器状态
-const minutesForm = ref({ minutesMarkdown: '' });
-const minutesPreviewTab = ref<'minutes' | 'intro'>('minutes');
 const replayEditForm = ref({
   replayFreeDays: 7,
   replayPrice: undefined as number | undefined,
   originPrice: undefined as number | undefined
 });
 
+const replaySourceGuide = computed(() => {
+  const m = activeDetailMeeting.value;
+  if (!m) return { title: '暂无回放视频', desc: '', barLabel: '片源待同步', dotClass: 'is-idle' };
+  if (m.recordStatus === 'ready') {
+    return {
+      title: '回放已就绪',
+      desc: '',
+      barLabel: `云点播已就绪${m.recordDuration ? ` · ${m.recordDuration}` : ''}`,
+      dotClass: 'is-ready'
+    };
+  }
+  if (m.status === 'upcoming') {
+    return {
+      title: '直播尚未开始',
+      desc: '下播后将由腾讯云自动录制并转存云点播',
+      barLabel: '片源状态：待直播开始',
+      dotClass: 'is-idle'
+    };
+  }
+  if (m.status === 'live' || m.status === 'interrupted') {
+    return {
+      title: '直播进行中',
+      desc: '下播停流后自动生成云端回放文件',
+      barLabel: '片源状态：等待下播录制',
+      dotClass: 'is-live'
+    };
+  }
+  if (m.status === 'cancelled') {
+    return {
+      title: '场次已取消',
+      desc: '已取消的直播不会产生录制回放',
+      barLabel: '片源状态：无录制',
+      dotClass: 'is-idle'
+    };
+  }
+  if (m.recordStatus === 'processing') {
+    return {
+      title: '云端录制处理中',
+      desc: '腾讯云正在转码生成回放成片，稍后可刷新片源',
+      barLabel: '片源状态：转码处理中',
+      dotClass: 'is-processing'
+    };
+  }
+  if (m.autoSaveRecord === false) {
+    return {
+      title: '未开启自动录制',
+      desc: '本场未开启下播后自动保存云端录播',
+      barLabel: '片源状态：未启用录制',
+      dotClass: 'is-idle'
+    };
+  }
+  return {
+    title: '暂无回放视频',
+    desc: '暂未获取到云端录制文件，可点击右侧刷新片源重试',
+    barLabel: '片源状态：待同步',
+    dotClass: 'is-idle'
+  };
+});
+
+const replayShelfSummary = computed(() => {
+  const m = activeDetailMeeting.value;
+  if (!m) return { title: '待上架', sub: '' };
+  const state = getShelfState(m);
+  if (state === 'on') {
+    return {
+      title: '回放已上架展示',
+      sub: `首次上架 ${m.shelfTime || '—'} · 会员限免至 ${getFreeUntilLabel(m)}`
+    };
+  }
+  if (state === 'off') {
+    return {
+      title: '回放已下架隐藏',
+      sub: `首次上架 ${m.shelfTime || '—'} · 会员限免至 ${getFreeUntilLabel(m)}`
+    };
+  }
+  if (m.status !== 'finished') {
+    return {
+      title: '直播尚未结束，暂不可上架',
+      sub: '可预先设定免费天数与售价，待直播结束并同步片源后上架'
+    };
+  }
+  if (m.recordStatus !== 'ready') {
+    return {
+      title: '等待片源就绪后可上架',
+      sub: '确认云点播录制文件生成后，点击右侧即可正式上架'
+    };
+  }
+  return {
+    title: '片源已就绪，待上架',
+    sub: '确认下方限免与定价规则后，点击「上架回放」即可向星友展示'
+  };
+});
+
+const replayRulePreviewText = computed(() => {
+  const days = Math.max(0, Number(replayEditForm.value.replayFreeDays) || 0);
+  const priceRaw = replayEditForm.value.replayPrice;
+  const hasPrice = priceRaw !== undefined && priceRaw !== null && String(priceRaw) !== '';
+  const price = hasPrice ? Math.max(0, Number(priceRaw) || 0) : 49;
+
+  if (hasPrice && price === 0) {
+    return '生效规则：全员（含未付费星友）均可免费观看本场回放。';
+  }
+  const priceNote = hasPrice ? `¥${price}` : '¥49（未填写时按默认价）';
+  if (days > 0) {
+    return `生效规则：首次上架起 ${days} 天内会员免费观看，超期或非会员需按 ${priceNote} 单场购买。`;
+  }
+  return `生效规则：不设会员免费期，全部用户均需按 ${priceNote} 单场购买。`;
+});
+
 const saveReplayConfig = () => {
   if (!activeDetailMeeting.value) return;
+  const { replayFreeDays, replayPrice, originPrice } = replayEditForm.value;
+  if (
+    typeof replayPrice === 'number' &&
+    replayPrice > 0 &&
+    typeof originPrice === 'number' &&
+    originPrice > 0 &&
+    originPrice <= replayPrice
+  ) {
+    actions.showToast('划线原价需大于回放价格');
+    return;
+  }
   actions.updateMeetingReplayConfig(activeDetailMeeting.value.id, {
-    replayFreeDays: replayEditForm.value.replayFreeDays,
-    replayPrice: replayEditForm.value.replayPrice,
-    originPrice: replayEditForm.value.originPrice
+    replayFreeDays,
+    replayPrice,
+    originPrice
   });
 };
 
@@ -2229,10 +2364,19 @@ const markdownToRichHtml = (raw: string) => {
   return out.join('');
 };
 
-const renderedRichMinutesHtml = computed(() =>
-  markdownToRichHtml(minutesForm.value.minutesMarkdown || '')
+const renderRichHtmlSafe = (src?: string) => {
+  const raw = (src || '').trim();
+  if (!raw || raw === '——') return '';
+  const hasImg = /<img\b/i.test(raw);
+  const plainText = raw.replace(/<[^>]+>/g, '').replace(/&nbsp;/gi, ' ').trim();
+  if (!plainText && !hasImg) return '';
+  return markdownToRichHtml(raw)
     .replace(/<script[\s\S]*?>[\s\S]*?<\/script>/gi, '')
-    .replace(/\son\w+="[^"]*"/gi, '')
+    .replace(/\son\w+="[^"]*"/gi, '');
+};
+
+const renderedDetailSummaryHtml = computed(() =>
+  renderRichHtmlSafe(activeDetailMeeting.value?.summary)
 );
 
 const backToList = () => {
@@ -2271,20 +2415,51 @@ type MergedAudienceRow = {
   source: 'live' | 'replay' | 'both' | null;
   terminal: string;
   watchDuration: string;
-  interactions: number;
+  likesCount: number;
+  commentsCount: number;
   lastWatchAt: string;
+};
+
+const formatFullYearTime = (raw?: string) => {
+  const s = String(raw || '').trim();
+  if (!s || s === '—') return '—';
+  if (/^\d{4}-\d{2}-\d{2}/.test(s)) return s;
+  const m = activeDetailMeeting.value;
+  const baseDate = String((m?.actualStartTime && m.actualStartTime !== '——' ? m.actualStartTime : m?.scheduledStartTime) || '2026-12-15 20:00');
+  const year = /^\d{4}/.test(baseDate) ? baseDate.slice(0, 4) : '2026';
+  const ymd = /^\d{4}-\d{2}-\d{2}/.test(baseDate) ? baseDate.slice(0, 10) : `${year}-12-15`;
+  if (s.startsWith('今天 ')) return `${ymd} ${s.slice(3)}`;
+  if (/^\d{2}-\d{2}/.test(s)) return `${year}-${s}`;
+  return s;
+};
+
+const formatCommentTime = (t?: string) => {
+  const s = String(t || '').trim();
+  if (!s) return '—';
+  if (/^\d{4}-\d{2}-\d{2}/.test(s)) return s;
+  const m = activeDetailMeeting.value;
+  const baseDate = String((m?.actualStartTime && m.actualStartTime !== '——' ? m.actualStartTime : m?.scheduledStartTime) || '2026-12-15 20:00');
+  const ymd = /^\d{4}-\d{2}-\d{2}/.test(baseDate) ? baseDate.slice(0, 10) : '2026-12-15';
+  if (/^\d{2}:\d{2}/.test(s)) return `${ymd} ${s}`;
+  return s;
 };
 
 const mergedAudienceRows = computed<MergedAudienceRow[]>(() => {
   const m = activeDetailMeeting.value;
   if (!m) return [];
   const viewByUser = new Map((m.viewRecords || []).map(v => [v.user, v]));
+  const commentCountByUser = new Map<string, number>();
+  (m.liveComments || []).forEach(c => {
+    commentCountByUser.set(c.user, (commentCountByUser.get(c.user) || 0) + 1);
+  });
   const rows: MergedAudienceRow[] = [];
   const reservedUsers = new Set<string>();
 
-  (m.reservations || []).forEach(res => {
+  (m.reservations || []).forEach((res, idx) => {
     reservedUsers.add(res.user);
     const view = viewByUser.get(res.user);
+    const cmtCnt = commentCountByUser.get(res.user) || 0;
+    const likesCnt = view ? (view.likesCount ?? ((idx % 4) + 1)) : 0;
     rows.push({
       key: res.id,
       user: res.user,
@@ -2295,13 +2470,16 @@ const mergedAudienceRows = computed<MergedAudienceRow[]>(() => {
       source: view?.source || null,
       terminal: view?.terminal || '',
       watchDuration: view?.watchDuration || '',
-      interactions: view?.interactionsCount || 0,
+      likesCount: likesCnt,
+      commentsCount: view ? cmtCnt : 0,
       lastWatchAt: view?.lastWatchAt || ''
     });
   });
 
-  (m.viewRecords || []).forEach(view => {
+  (m.viewRecords || []).forEach((view, idx) => {
     if (reservedUsers.has(view.user)) return;
+    const cmtCnt = commentCountByUser.get(view.user) ?? view.commentsCount ?? 0;
+    const likesCnt = view.likesCount ?? ((idx % 5) + 1);
     rows.push({
       key: view.id,
       user: view.user,
@@ -2312,13 +2490,29 @@ const mergedAudienceRows = computed<MergedAudienceRow[]>(() => {
       source: view.source,
       terminal: view.terminal || '',
       watchDuration: view.watchDuration,
-      interactions: view.interactionsCount || 0,
+      likesCount: likesCnt,
+      commentsCount: cmtCnt,
       lastWatchAt: view.lastWatchAt
     });
   });
 
   return rows;
 });
+
+const showAudienceCommentsDrawer = ref(false);
+const commentDrawerTarget = ref<MergedAudienceRow | null>(null);
+
+const audienceDrawerComments = computed(() => {
+  const m = activeDetailMeeting.value;
+  const target = commentDrawerTarget.value;
+  if (!m || !target) return [];
+  return (m.liveComments || []).filter(c => c.user === target.user);
+});
+
+const openAudienceCommentsDrawer = (row: MergedAudienceRow) => {
+  commentDrawerTarget.value = row;
+  showAudienceCommentsDrawer.value = true;
+};
 
 const audiencePage = ref(1);
 const audiencePageSize = ref(20);
@@ -2431,6 +2625,26 @@ const saveCategories = () => {
   showCategoryModal.value = false;
 };
 
+// ===== 直播信息标题超出截断时悬浮展示全文 =====
+const titleTooltip = ref({ visible: false, text: '', x: 0, y: 0 });
+
+const showTitleTooltip = (e: MouseEvent, text: string) => {
+  const cell = e.currentTarget as HTMLElement | null;
+  const titleEl = cell?.querySelector('.topic-title-text') as HTMLElement | null;
+  if (!titleEl || titleEl.scrollWidth <= titleEl.clientWidth) return;
+  const rect = titleEl.getBoundingClientRect();
+  titleTooltip.value = {
+    visible: true,
+    text,
+    x: Math.max(12, Math.min(rect.left, window.innerWidth - 360)),
+    y: rect.top - 8
+  };
+};
+
+const hideTitleTooltip = () => {
+  titleTooltip.value.visible = false;
+};
+
 // ===== 操作列「更多」下拉菜单 =====
 const openMoreMenuId = ref<string | null>(null);
 
@@ -2443,7 +2657,10 @@ const closeMoreMenu = () => {
 };
 
 // 点击菜单外部时收起下拉
-const onDocClick = () => closeMoreMenu();
+const onDocClick = () => {
+  closeMoreMenu();
+  openFilterKey.value = null;
+};
 
 onMounted(() => document.addEventListener('click', onDocClick));
 onBeforeUnmount(() => {
@@ -2520,8 +2737,8 @@ const openLiveViewModal = (m: TencentMeetingRecord) => {
   showLiveViewModal.value = true;
 };
 
-// 成员选择弹窗（支持：新建/详情的白名单 & 小助理）
-type MemberPickerMode = 'create-whitelist' | 'create-assistant' | 'detail-whitelist' | 'detail-assistant';
+// 成员选择弹窗（支持：新建/编辑的白名单 & 小助理）
+type MemberPickerMode = 'create-whitelist' | 'create-assistant';
 const showMemberPicker = ref(false);
 const memberPickerKeyword = ref('');
 const memberPickerSelected = ref<string[]>([]);
@@ -2535,22 +2752,8 @@ const openMemberPickerFor = (mode: MemberPickerMode) => {
   memberPickerTarget.value = mode;
   memberPickerKeyword.value = '';
   if (mode === 'create-whitelist') memberPickerSelected.value = [...createForm.value.whitelist];
-  else if (mode === 'create-assistant') memberPickerSelected.value = [...createForm.value.assistants];
-  else if (mode === 'detail-whitelist') memberPickerSelected.value = [...(activeDetailMeeting.value?.whitelist || [])];
-  else if (mode === 'detail-assistant') memberPickerSelected.value = [...(activeDetailMeeting.value?.assistants || [])];
+  else if (mode === 'create-assistant') memberPickerSelected.value = createForm.value.assistants.slice(0, 1);
   showMemberPicker.value = true;
-};
-
-const removeDetailAssistant = (idx: number) => {
-  if (!activeDetailMeeting.value?.assistants) return;
-  activeDetailMeeting.value.assistants.splice(idx, 1);
-  actions.showToast('已移除小助理');
-};
-
-const removeDetailWhitelist = (idx: number) => {
-  if (!activeDetailMeeting.value?.whitelist) return;
-  activeDetailMeeting.value.whitelist.splice(idx, 1);
-  actions.showToast('已移出白名单');
 };
 
 // 成员选择候选：全部星球成员，支持昵称或头衔检索
@@ -2562,6 +2765,10 @@ const memberPickerCandidates = computed(() => {
 });
 
 const toggleMemberPicked = (name: string) => {
+  if (memberPickerTarget.value === 'create-assistant') {
+    memberPickerSelected.value = memberPickerSelected.value[0] === name ? [] : [name];
+    return;
+  }
   const idx = memberPickerSelected.value.indexOf(name);
   if (idx === -1) {
     memberPickerSelected.value.push(name);
@@ -2572,44 +2779,41 @@ const toggleMemberPicked = (name: string) => {
 
 const confirmMemberPicker = () => {
   const mode = memberPickerTarget.value;
-  let targetList: string[] | null = null;
-  if (mode === 'create-whitelist') targetList = createForm.value.whitelist;
-  else if (mode === 'create-assistant') targetList = createForm.value.assistants;
-  else if (mode === 'detail-whitelist' && activeDetailMeeting.value) {
-    if (!activeDetailMeeting.value.whitelist) activeDetailMeeting.value.whitelist = [];
-    targetList = activeDetailMeeting.value.whitelist;
-  } else if (mode === 'detail-assistant' && activeDetailMeeting.value) {
-    if (!activeDetailMeeting.value.assistants) activeDetailMeeting.value.assistants = [];
-    targetList = activeDetailMeeting.value.assistants;
+  if (mode === 'create-assistant') {
+    createForm.value.assistants = memberPickerSelected.value.slice(0, 1);
+    actions.showToast(
+      createForm.value.assistants.length
+        ? `已指派小助理：${createForm.value.assistants[0]}`
+        : '已取消本场小助理指派'
+    );
+    showMemberPicker.value = false;
+    return;
   }
-  if (targetList) {
-    const added = memberPickerSelected.value.filter(name => !targetList!.includes(name));
-    targetList.push(...added);
-    const label = mode.includes('assistant') ? '小助理' : '白名单成员';
-    actions.showToast(added.length ? `已添加 ${added.length} 位${label}` : `所选成员均已是${label}`);
-  }
+  const targetList = createForm.value.whitelist;
+  const added = memberPickerSelected.value.filter(name => !targetList.includes(name));
+  targetList.push(...added);
+  actions.showToast(added.length ? `已添加 ${added.length} 位白名单成员` : '所选成员均已在白名单中');
   showMemberPicker.value = false;
 };
 
-const openDetailPage = (m: TencentMeetingRecord, defaultWb?: 'launch' | 'access' | 'replay' | 'analytics') => {
+const openDetailPage = (m: TencentMeetingRecord, defaultWb?: 'launch' | 'replay' | 'analytics') => {
   activeDetailMeeting.value = m;
   pushKeyRevealed.value = false;
   showObsAdvanced.value = false;
   noticeDraft.value = m.pinnedNotice || '';
   commentFilter.value = 'all';
   adminReplyDraft.value = '';
-  minutesForm.value = { minutesMarkdown: m.minutesMarkdown || '' };
   replayEditForm.value = {
     replayFreeDays: m.replayFreeDays ?? 7,
     replayPrice: m.replayPrice,
     originPrice: m.originPrice
   };
   workspaceTab.value = defaultWb || (m.status === 'finished' ? 'replay' : 'launch');
+  detailInfoExpanded.value = false;
   detailTab.value = 'purchase';
   purchasePage.value = 1;
   audiencePage.value = 1;
   detailView.value = true;
-  if (workspaceTab.value === 'replay') syncRichEditor();
 };
 
 // ===== 编辑抽屉：复用新建直播表单字段，回填当前场次 =====
@@ -2627,31 +2831,18 @@ const openEditDrawer = (m: TencentMeetingRecord) => {
     cover: m.cover || '',
     summary: m.summary && m.summary !== '——' ? m.summary : '',
     guests: (m.guests || []).map(g => ({ name: g.name, title: g.title || '' })),
-    assistants: [...(m.assistants || [])],
+    assistants: (m.assistants || []).slice(0, 1),
     accessScope: (m.accessScope || 'paid_members') as LiveAccessScope,
     whitelist: [...(m.whitelist || [])],
-    chatEnabled: m.chatEnabled ?? true,
-    likeEnabled: m.likeEnabled ?? true,
-    reserveEnabled: m.reserveEnabled ?? true,
-    autoSaveRecord: m.autoSaveRecord ?? true,
-    replayFreeDays: m.replayFreeDays ?? 7,
-    replayPrice: m.replayPrice ?? 29,
-    originPrice: m.originPrice ?? 59
+    chatEnabled: true,
+    likeEnabled: true,
+    reserveEnabled: true
   };
   formView.value = true;
   syncSummaryEditor();
 };
 
-// 纪要板块级保存
-const saveMinutes = () => {
-  const target = activeDetailMeeting.value;
-  if (!target) return;
-  actions.updateMeetingReplayConfig(target.id, { minutesMarkdown: minutesForm.value.minutesMarkdown.trim() });
-};
-
-// ===== 富文本编辑器（直播纪要 / 直播简介共用工具） =====
-const richEditorRef = ref<HTMLDivElement | null>(null);
-const minutesImageInputRef = ref<HTMLInputElement | null>(null);
+// ===== 富文本编辑器（直播简介） =====
 const summaryEditorRef = ref<HTMLDivElement | null>(null);
 const summaryImageInputRef = ref<HTMLInputElement | null>(null);
 
@@ -2676,22 +2867,15 @@ const handleEditorImageFiles = async (files: FileList) => {
   }
 };
 
-const handleMinutesImageFilesChange = async (e: Event) => {
-  const input = e.target as HTMLInputElement;
-  if (input.files?.length) await handleEditorImageFiles(input.files);
-  input.value = '';
-};
-
 const handleSummaryImageFilesChange = async (e: Event) => {
   const input = e.target as HTMLInputElement;
   if (input.files?.length) await handleEditorImageFiles(input.files);
   input.value = '';
 };
 
-const handleMinutesImageButton = () => minutesImageInputRef.value?.click();
 const handleSummaryImageButton = () => summaryImageInputRef.value?.click();
 
-const insertMinutesLink = () => {
+const insertEditorLink = () => {
   const url = window.prompt('请输入链接地址', 'https://');
   if (url) execRichCmd('createLink', url);
 };
@@ -2708,28 +2892,7 @@ const pasteEditorImages = (e: ClipboardEvent) => {
   });
 };
 
-const handleMinutesPaste = (e: ClipboardEvent) => pasteEditorImages(e);
 const handleSummaryPaste = (e: ClipboardEvent) => pasteEditorImages(e);
-
-const syncRichEditor = () => {
-  nextTick(() => {
-    if (richEditorRef.value) {
-      richEditorRef.value.innerHTML = markdownToRichHtml(minutesForm.value.minutesMarkdown || '');
-    }
-  });
-};
-
-watch([workspaceTab, detailView], ([tab, open]) => {
-  if (open && tab === 'replay') {
-    syncRichEditor();
-  }
-});
-
-const onRichInput = () => {
-  if (richEditorRef.value) {
-    minutesForm.value.minutesMarkdown = richEditorRef.value.innerHTML;
-  }
-};
 
 const syncSummaryEditor = () => {
   nextTick(() => {
@@ -2848,19 +3011,9 @@ const quickFillSchedule = (preset: 'tonight' | 'tomorrow' | 'weekend') => {
   createForm.value.scheduledTime = `${yyyy}-${mm}-${dd} ${hhmm}`;
 };
 
-const renderedSummaryPreviewHtml = computed(() => {
-  const raw = (createForm.value.summary || '').trim();
-  if (!raw || raw === '——') return '';
-  const hasImg = /<img\b/i.test(raw);
-  const plainText = raw
-    .replace(/<[^>]+>/g, '')
-    .replace(/&nbsp;/gi, ' ')
-    .trim();
-  if (!plainText && !hasImg) return '';
-  return markdownToRichHtml(raw)
-    .replace(/<script[\s\S]*?>[\s\S]*?<\/script>/gi, '')
-    .replace(/\son\w+="[^"]*"/gi, '');
-});
+const renderedSummaryPreviewHtml = computed(() =>
+  renderRichHtmlSafe(createForm.value.summary)
+);
 
 const closeFormPage = () => {
   formView.value = false;
@@ -2887,11 +3040,7 @@ const createForm = ref({
   whitelist: [] as string[],
   chatEnabled: true,
   likeEnabled: true,
-  reserveEnabled: true,
-  autoSaveRecord: true,
-  replayFreeDays: 7,
-  replayPrice: 29,
-  originPrice: 59
+  reserveEnabled: true
 });
 
 // ===== 直播详情预览：开播倒计时 / 主讲人头衔 / 已预约人数 / 其他待播场次 =====
@@ -2928,12 +3077,6 @@ const previewReservedCount = computed(() =>
   appState.tencentMeetings.find(m => m.id === editTargetId.value)?.reservedCount || 0
 );
 
-const setDetailAccessScope = (scope: LiveAccessScope) => {
-  if (!activeDetailMeeting.value) return;
-  activeDetailMeeting.value.accessScope = scope;
-  actions.showToast(`观看权限已切换为「${scope === 'all_users' ? '全部星友' : '仅付费会员'}」`);
-};
-
 // 新建抽屉封面
 let createCoverObjectUrl = '';
 const releaseCreateCover = () => {
@@ -2962,11 +3105,7 @@ const openCreateDrawer = () => {
     whitelist: [],
     chatEnabled: true,
     likeEnabled: true,
-    reserveEnabled: true,
-    autoSaveRecord: true,
-    replayFreeDays: 7,
-    replayPrice: 29,
-    originPrice: 59
+    reserveEnabled: true
   };
   formView.value = true;
   syncSummaryEditor();
@@ -3021,15 +3160,11 @@ const saveCreate = () => {
       if (f.scheduledTime.trim()) target.scheduledStartTime = f.scheduledTime.trim();
       target.orientation = 'landscape';
       target.guests = cleanGuests;
-      target.assistants = [...f.assistants];
+      target.assistants = f.assistants.slice(0, 1);
       target.accessScope = f.accessScope;
-      target.chatEnabled = f.chatEnabled;
-      target.likeEnabled = f.likeEnabled;
-      target.reserveEnabled = f.reserveEnabled;
-      target.autoSaveRecord = f.autoSaveRecord;
-      target.replayFreeDays = Math.max(0, Math.round(Number(f.replayFreeDays) || 0));
-      target.replayPrice = Math.max(0, Number(f.replayPrice) || 0);
-      target.originPrice = Math.max(0, Number(f.originPrice) || 0);
+      target.chatEnabled = true;
+      target.likeEnabled = true;
+      target.reserveEnabled = true;
       target.whitelist = f.accessScope === 'all_users' ? [] : [...f.whitelist];
     }
     createCoverObjectUrl = '';
@@ -3047,23 +3182,21 @@ const saveCreate = () => {
     creator: f.creator,
     creatorAvatar: picked?.avatar || '',
     guests: cleanGuests,
-    assistants: [...f.assistants],
+    assistants: f.assistants.slice(0, 1),
     accessScope: f.accessScope,
     allMuted: false,
     broadcastLayout: 'pip',
     status: 'upcoming',
     orientation: 'landscape',
-    autoSaveRecord: f.autoSaveRecord,
-    replayFreeDays: Math.max(0, Math.round(Number(f.replayFreeDays) || 0)),
-    replayPrice: Math.max(0, Number(f.replayPrice) || 0),
-    originPrice: Math.max(0, Number(f.originPrice) || 0),
+    autoSaveRecord: true,
+    replayFreeDays: 7,
     recordStatus: 'none',
     scheduledStartTime: f.scheduledTime.trim(),
     cover: f.cover || DEFAULT_LIVE_COVER,
     whitelist: f.accessScope === 'all_users' ? [] : [...f.whitelist],
-    chatEnabled: f.chatEnabled,
-    likeEnabled: f.likeEnabled,
-    reserveEnabled: f.reserveEnabled,
+    chatEnabled: true,
+    likeEnabled: true,
+    reserveEnabled: true,
     watchCount: 0,
     peakOnline: 0,
     reservedCount: 0,
@@ -3241,50 +3374,143 @@ const saveLiveSettings = () => {
 .filter-dropdown-group {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 10px;
   flex-wrap: wrap;
 }
 
-.select-wrapper {
+.filter-dropdown {
   position: relative;
-  display: flex;
-  align-items: center;
 }
 
-.filter-select {
-  appearance: none;
+.filter-trigger {
+  height: 34px;
+  padding: 0 10px 0 12px;
   background: #ffffff;
   border: 1px solid #e2e8f0;
-  border-radius: 6px;
-  padding: 7px 30px 7px 12px;
-  font-size: 14px;
-  color: #334155;
+  border-radius: 7px;
+  font-size: 13.5px;
+  font-weight: 500;
+  color: #475569;
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
   cursor: pointer;
-  outline: none;
   white-space: nowrap;
+  transition: border-color 0.15s ease, background 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
 }
 
-.filter-select:hover, .filter-select:focus {
+.filter-trigger:hover {
+  border-color: #cbd5e1;
+  color: #0f172a;
+}
+
+.filter-trigger.is-open {
+  border-color: #94a3b8;
+  color: #0f172a;
+  box-shadow: 0 0 0 3px rgba(15, 23, 42, 0.05);
+}
+
+.filter-trigger.has-value {
+  color: #0f172a;
+  font-weight: 600;
+  background: #f8fafc;
   border-color: #cbd5e1;
 }
 
-.select-arrow {
-  position: absolute;
-  right: 10px;
-  font-size: 10px;
+.filter-chevron {
   color: #94a3b8;
-  pointer-events: none;
+  flex-shrink: 0;
+  transition: transform 0.16s ease, color 0.16s ease;
+}
+
+.filter-trigger.is-open .filter-chevron {
+  transform: rotate(180deg);
+  color: #475569;
+}
+
+.filter-menu {
+  position: absolute;
+  top: calc(100% + 5px);
+  left: 0;
+  min-width: 148px;
+  max-height: 260px;
+  overflow-y: auto;
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 9px;
+  box-shadow: 0 12px 28px -8px rgba(15, 23, 42, 0.14), 0 2px 6px rgba(15, 23, 42, 0.04);
+  padding: 5px;
+  z-index: 40;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.filter-option {
+  width: 100%;
+  height: 32px;
+  padding: 0 10px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: #334155;
+  font-size: 13px;
+  font-weight: 500;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  cursor: pointer;
+  white-space: nowrap;
+  text-align: left;
+  transition: background 0.12s ease, color 0.12s ease;
+}
+
+.filter-option:hover {
+  background: #f1f5f9;
+  color: #0f172a;
+}
+
+.filter-option.active {
+  background: #eff6ff;
+  color: #2563eb;
+  font-weight: 600;
+}
+
+.filter-check {
+  flex-shrink: 0;
+  color: #2563eb;
+}
+
+.filter-pop-enter-active,
+.filter-pop-leave-active {
+  transition: opacity 0.14s ease, transform 0.14s ease;
+}
+
+.filter-pop-enter-from,
+.filter-pop-leave-to {
+  opacity: 0;
+  transform: translateY(-4px);
 }
 
 .search-input-box {
+  height: 34px;
+  box-sizing: border-box;
   display: flex;
   align-items: center;
   gap: 8px;
   background: #ffffff;
   border: 1px solid #e2e8f0;
-  border-radius: 6px;
-  padding: 6px 12px;
-  width: 250px;
+  border-radius: 7px;
+  padding: 0 12px;
+  width: 240px;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.search-input-box:focus-within {
+  border-color: #94a3b8;
+  box-shadow: 0 0 0 3px rgba(15, 23, 42, 0.05);
 }
 
 .search-text-input {
@@ -4709,57 +4935,274 @@ const saveLiveSettings = () => {
   color: #991b1b;
 }
 
+.detail-summary-card {
+  background: #ffffff;
+  border: 1px solid #e5e7eb;
+  border-radius: 10px;
+  overflow: hidden;
+}
+
 .detail-summary-strip {
   display: flex;
   align-items: center;
   gap: 18px;
-  background: #ffffff;
-  border: 1px solid #e5e7eb;
-  border-radius: 10px;
   padding: 14px 18px;
 }
 
 .detail-thumb {
-  width: 128px;
+  width: 120px;
   aspect-ratio: 16 / 9;
-  border-radius: 6px;
+  border-radius: 7px;
   object-fit: cover;
   border: 1px solid #e5e7eb;
   background: #f3f4f6;
   flex-shrink: 0;
 }
 
-.detail-kv-grid {
+.detail-strip-main {
   flex: 1;
   min-width: 0;
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 10px 20px;
-}
-
-.kv-cell {
   display: flex;
   flex-direction: column;
-  gap: 2px;
-  min-width: 0;
+  gap: 8px;
 }
 
-.kv-k {
-  font-size: 11.5px;
-  color: #6b7280;
-}
-
-.kv-v {
-  font-size: 13px;
-  font-weight: 500;
-  color: #111827;
+.detail-strip-title {
+  font-size: 14.5px;
+  font-weight: 700;
+  color: #0f172a;
+  line-height: 1.35;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.detail-strip-side {
+.detail-kv-row {
+  display: flex;
+  align-items: center;
+  gap: 28px;
+  flex-wrap: wrap;
+}
+
+.kv-cell {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  min-width: 0;
+}
+
+.kv-k {
+  font-size: 12px;
+  color: #64748b;
   flex-shrink: 0;
+}
+
+.kv-v {
+  font-size: 13px;
+  font-weight: 500;
+  color: #0f172a;
+  white-space: nowrap;
+}
+
+.detail-strip-side {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.dt-btn-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.dt-btn-toggle.is-open {
+  background: #f8fafc;
+  border-color: #cbd5e1;
+  color: #0f172a;
+}
+
+.toggle-chevron {
+  color: #64748b;
+  transition: transform 0.16s ease;
+}
+
+.toggle-chevron.is-rotated {
+  transform: rotate(180deg);
+}
+
+.detail-full-info {
+  border-top: 1px solid #f1f5f9;
+  background: #fafbfc;
+  padding: 16px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.full-info-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px 20px;
+}
+
+.fi-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+}
+
+.fi-label {
+  font-size: 12px;
+  font-weight: 500;
+  color: #64748b;
+}
+
+.fi-val-wrap {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  min-height: 22px;
+}
+
+.fi-strong {
+  font-size: 13px;
+  font-weight: 600;
+  color: #0f172a;
+}
+
+.fi-note {
+  font-size: 12px;
+  color: #64748b;
+}
+
+.fi-val {
+  font-size: 13px;
+  color: #334155;
+  line-height: 1.5;
+}
+
+.fi-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 9px;
+  border-radius: 6px;
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  font-size: 12px;
+  color: #334155;
+}
+
+.fi-guest-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 10px;
+  border-radius: 6px;
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  font-size: 12.5px;
+  color: #0f172a;
+}
+
+.fi-guest-title {
+  color: #64748b;
+}
+
+.fi-empty {
+  font-size: 12.5px;
+  color: #94a3b8;
+}
+
+.full-info-summary {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 14px;
+  border-top: 1px solid #eef2f6;
+}
+
+.fi-summary-head {
+  font-size: 12px;
+  font-weight: 500;
+  color: #64748b;
+}
+
+.fi-summary-empty {
+  font-size: 13px;
+  color: #94a3b8;
+}
+
+.fi-summary-doc {
+  background: #ffffff;
+  border: 1px solid #e5e7eb;
+  border-radius: 8px;
+  padding: 14px 18px;
+  max-width: 820px;
+  font-size: 13.5px;
+  line-height: 1.75;
+  color: #334155;
+  word-break: break-word;
+}
+
+.fi-summary-doc :deep(h1),
+.fi-summary-doc :deep(h2),
+.fi-summary-doc :deep(h3),
+.fi-summary-doc :deep(h4) {
+  font-size: 14.5px;
+  font-weight: 700;
+  color: #0f172a;
+  margin: 12px 0 6px;
+}
+.fi-summary-doc :deep(h2:first-child),
+.fi-summary-doc :deep(h3:first-child) {
+  margin-top: 0;
+}
+.fi-summary-doc :deep(p) {
+  margin: 0 0 8px;
+}
+.fi-summary-doc :deep(p:last-child) {
+  margin-bottom: 0;
+}
+.fi-summary-doc :deep(strong) {
+  color: #0f172a;
+  font-weight: 600;
+}
+.fi-summary-doc :deep(ol),
+.fi-summary-doc :deep(ul) {
+  margin: 0 0 8px;
+  padding-left: 18px;
+}
+.fi-summary-doc :deep(li) {
+  margin-bottom: 4px;
+}
+.fi-summary-doc :deep(img) {
+  max-width: 100%;
+  height: auto;
+  border-radius: 8px;
+  margin: 8px 0;
+  display: block;
+}
+.fi-summary-doc :deep(blockquote) {
+  margin: 10px 0 0;
+  padding: 9px 12px;
+  border-left: 3px solid #10b981;
+  background: #f0fdf4;
+  color: #065f46;
+  font-size: 13px;
+  border-radius: 0 6px 6px 0;
+}
+.fi-summary-doc :deep(code) {
+  background: #f1f5f9;
+  padding: 1px 5px;
+  border-radius: 4px;
+  font-size: 12.5px;
+}
+.fi-summary-doc :deep(a) {
+  color: #0284c7;
 }
 
 .detail-workbench-tabs {
@@ -5064,7 +5507,7 @@ const saveLiveSettings = () => {
 
 .replay-simple-grid {
   display: grid;
-  grid-template-columns: 360px minmax(0, 1fr);
+  grid-template-columns: 340px minmax(0, 1fr);
   gap: 24px;
   align-items: start;
 }
@@ -5161,35 +5604,71 @@ const saveLiveSettings = () => {
 .replay-empty-box {
   width: 100%;
   aspect-ratio: 16 / 9;
-  border-radius: 8px;
-  border: 1px dashed #d1d5db;
-  background: #f9fafb;
+  border-radius: 10px;
+  background: linear-gradient(145deg, #f8fafc 0%, #f1f5f9 100%);
+  border: 1px solid #e2e8f0;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 6px;
-  padding: 16px;
+  gap: 8px;
+  padding: 18px;
   text-align: center;
+  box-sizing: border-box;
+}
+
+.replay-empty-icon {
+  width: 42px;
+  height: 42px;
+  border-radius: 12px;
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  color: #64748b;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 2px;
 }
 
 .replay-empty-title {
   font-size: 13.5px;
   font-weight: 600;
-  color: #111827;
+  color: #0f172a;
 }
 
 .replay-empty-sub {
   font-size: 12px;
-  color: #6b7280;
+  color: #64748b;
   line-height: 1.5;
-  max-width: 280px;
+  max-width: 260px;
 }
 
-.replay-source-ops {
+.replay-source-bar {
   display: flex;
-  gap: 8px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 2px 2px 0;
 }
+
+.replay-source-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 12px;
+  color: #64748b;
+}
+
+.replay-source-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #cbd5e1;
+  flex-shrink: 0;
+}
+.replay-source-dot.is-ready { background: #10b981; }
+.replay-source-dot.is-live { background: #10b981; box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.16); }
+.replay-source-dot.is-processing { background: #2563eb; }
 
 .replay-form-col {
   min-width: 0;
@@ -5197,38 +5676,141 @@ const saveLiveSettings = () => {
   flex-direction: column;
   gap: 14px;
 }
-.replay-form-col .form-row {
-  margin-bottom: 0;
-}
 
 .replay-shelf-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
-  padding: 12px 14px;
-  border-radius: 8px;
-  background: #f9fafb;
-  border: 1px solid #f3f4f6;
+  gap: 14px;
+  padding: 13px 16px;
+  border-radius: 10px;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+}
+.replay-shelf-row.is-on {
+  background: #f0fdf4;
+  border-color: #bbf7d0;
+}
+
+.replay-shelf-info {
+  min-width: 0;
+  flex: 1;
+}
+
+.replay-shelf-headline {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
 }
 
 .replay-shelf-title {
-  font-size: 13px;
-  font-weight: 600;
-  color: #111827;
+  font-size: 13.5px;
+  font-weight: 700;
+  color: #0f172a;
 }
 
 .replay-shelf-sub {
   font-size: 12px;
-  color: #6b7280;
-  margin-top: 2px;
+  color: #64748b;
+  margin-top: 3px;
+  line-height: 1.45;
+}
+
+.replay-shelf-act {
+  flex-shrink: 0;
+}
+
+.replay-config-card {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 16px;
+  border-radius: 10px;
+  border: 1px solid #e2e8f0;
+  background: #ffffff;
+}
+
+.replay-field-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.replay-field-label {
+  width: 68px;
+  flex-shrink: 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: #475569;
+}
+
+.replay-field-ctrl {
+  flex: 1;
+  min-width: 0;
+}
+
+.quick-days-seg {
+  display: inline-flex;
+  background: #f1f5f9;
+  padding: 3px;
+  border-radius: 8px;
+  gap: 2px;
+}
+
+.seg-day-btn {
+  height: 28px;
+  padding: 0 11px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  font-size: 12.5px;
+  font-weight: 500;
+  color: #64748b;
+  cursor: pointer;
+  transition: all 0.14s ease;
+}
+.seg-day-btn:hover {
+  color: #0f172a;
+}
+.seg-day-btn.active {
+  background: #ffffff;
+  color: #0f172a;
+  font-weight: 600;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08);
+}
+
+.no-spinner {
+  appearance: textfield;
+  -moz-appearance: textfield;
+}
+.no-spinner::-webkit-inner-spin-button,
+.no-spinner::-webkit-outer-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+.replay-rule-banner {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 12px;
+  border-radius: 8px;
+  background: #f8fafc;
+  color: #475569;
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+.replay-rule-banner svg {
+  flex-shrink: 0;
+  color: #64748b;
 }
 
 .replay-save-bar {
   display: flex;
   justify-content: flex-start;
-  padding-left: 102px;
-  margin-top: 4px;
+  padding-left: 82px;
+  margin-top: 2px;
 }
 
 .minutes-rich-grid {
@@ -5800,6 +6382,9 @@ const saveLiveSettings = () => {
   color: #ffffff;
   background: #ffffff;
 }
+.picker-check.is-single {
+  border-radius: 50%;
+}
 .member-picker-row.checked .picker-check {
   background: #2563eb;
   border-color: #2563eb;
@@ -6223,16 +6808,6 @@ const saveLiveSettings = () => {
   background: #eff6ff;
   color: #2563eb;
   border: 1px solid #bfdbfe;
-}
-
-.free-remain-chip {
-  margin-left: 6px;
-  font-size: 11px;
-  font-weight: 600;
-  color: #059669;
-  background: #ecfdf5;
-  padding: 1px 6px;
-  border-radius: 4px;
 }
 
 .detail-course-cover.is-portrait {
@@ -6836,10 +7411,19 @@ const saveLiveSettings = () => {
   min-width: 960px;
 }
 
+.col-live-info {
+  width: 300px;
+  min-width: 300px;
+  max-width: 300px;
+}
+
 .live-info-cell {
   display: flex;
   align-items: center;
   gap: 12px;
+  width: 268px;
+  max-width: 268px;
+  min-width: 0;
   cursor: pointer;
 }
 
@@ -6854,51 +7438,37 @@ const saveLiveSettings = () => {
 }
 
 .live-row-meta {
+  flex: 1;
   min-width: 0;
+  overflow: hidden;
   display: flex;
   flex-direction: column;
   gap: 4px;
 }
 
-.live-row-tags {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  flex-wrap: wrap;
+.live-title-tooltip {
+  position: fixed;
+  transform: translateY(-100%);
+  max-width: 360px;
+  padding: 7px 11px;
+  border-radius: 7px;
+  background: #0f172a;
+  color: #ffffff;
+  font-size: 12.5px;
+  font-weight: 500;
+  line-height: 1.45;
+  white-space: normal;
+  word-break: break-word;
+  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.22);
+  pointer-events: none;
+  z-index: 9999;
 }
 
-.row-mini-tag {
-  font-size: 11px;
+.category-cell-text {
+  display: inline-block;
+  font-size: 13px;
   color: #475569;
-  background: #f1f5f9;
-  padding: 1px 6px;
-  border-radius: 4px;
-}
-
-.row-guest-tag {
-  font-size: 11px;
-  color: #059669;
-  background: #ecfdf5;
-  border: 1px solid #a7f3d0;
-  padding: 1px 6px;
-  border-radius: 4px;
-}
-
-.live-inline-cnt {
-  font-size: 11.5px;
-  color: #059669;
-  background: #ecfdf5;
-  padding: 1px 6px;
-  border-radius: 999px;
-  margin-left: 4px;
-  font-variant-numeric: tabular-nums;
-}
-
-.replay-price-cell {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  flex-wrap: wrap;
+  white-space: nowrap;
 }
 
 .op-link-btn.is-primary-green {
@@ -7269,6 +7839,47 @@ const saveLiveSettings = () => {
   flex-wrap: wrap;
   gap: 6px;
   margin-top: 6px;
+}
+
+:deep(.live-datetime-picker.el-date-editor) {
+  width: 100%;
+  height: 38px;
+}
+
+:deep(.live-datetime-picker .el-input__wrapper) {
+  border-radius: 8px;
+  box-shadow: 0 0 0 1px #e2e8f0 inset;
+  padding: 0 12px;
+}
+
+:deep(.live-datetime-picker .el-input__wrapper:hover) {
+  box-shadow: 0 0 0 1px #cbd5e1 inset;
+}
+
+:deep(.live-datetime-picker .el-input__wrapper.is-focus) {
+  box-shadow: 0 0 0 1px #2563eb inset;
+}
+
+.locked-switches-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 18px;
+  padding-top: 8px;
+  font-size: 13px;
+}
+
+.locked-check-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: #475569;
+  cursor: not-allowed;
+  user-select: none;
+}
+
+.locked-check-label input:disabled {
+  cursor: not-allowed;
+  opacity: 0.75;
 }
 
 .qtime-chip {
@@ -7915,11 +8526,121 @@ const saveLiveSettings = () => {
   color: #64748b;
 }
 
+.comment-count-link {
+  border: none;
+  background: #eff6ff;
+  color: #2563eb;
+  font-size: 12.5px;
+  font-weight: 600;
+  padding: 2px 9px;
+  border-radius: 999px;
+  cursor: pointer;
+  transition: background 0.14s ease, color 0.14s ease;
+}
+.comment-count-link:hover {
+  background: #dbeafe;
+  color: #1d4ed8;
+}
+
+.cmt-drawer-user-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  margin-bottom: 14px;
+}
+
+.cmt-drawer-user-meta {
+  min-width: 0;
+  flex: 1;
+}
+
+.cmt-drawer-user-name {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  font-weight: 600;
+  color: #0f172a;
+}
+
+.cmt-drawer-role-tag {
+  font-size: 11px;
+  font-weight: 500;
+  color: #475569;
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  padding: 1px 7px;
+  border-radius: 999px;
+}
+
+.cmt-drawer-user-sub {
+  font-size: 12px;
+  color: #64748b;
+  margin-top: 2px;
+}
+
+.cmt-drawer-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.cmt-drawer-item {
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+}
+
+.cmt-drawer-item.is-deleted {
+  background: #fafafa;
+  opacity: 0.72;
+}
+
+.cmt-drawer-item-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+
+.cmt-drawer-time {
+  font-size: 12px;
+  color: #64748b;
+}
+
+.cmt-drawer-flag {
+  font-size: 11px;
+  font-weight: 500;
+  padding: 1px 7px;
+  border-radius: 4px;
+}
+.cmt-drawer-flag.is-del {
+  background: #f1f5f9;
+  color: #64748b;
+}
+.cmt-drawer-flag.is-warn {
+  background: #fef2f2;
+  color: #b91c1c;
+}
+
+.cmt-drawer-content {
+  font-size: 13.5px;
+  color: #0f172a;
+  line-height: 1.6;
+  word-break: break-word;
+}
+
 @media (max-width: 1200px) {
   .dt-metric-strip {
     grid-template-columns: repeat(3, 1fr);
   }
-  .detail-kv-grid {
+  .full-info-grid {
     grid-template-columns: repeat(2, 1fr);
   }
   .ops-workbench-grid,

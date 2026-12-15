@@ -209,13 +209,6 @@
                 </text>
               </view>
               <text class="replay-mini-title">{{ rep.title }}</text>
-              <view class="replay-mini-foot">
-                <text class="replay-mini-author">{{ rep.creator }}</text>
-                <text class="meta-sep">·</text>
-                <text class="replay-mini-views num-tabular">
-                  {{ rep.status === 'live' ? rep.columnTag : `${rep.viewsCount}次观看` }}
-                </text>
-              </view>
             </view>
           </view>
         </scroll-view>
@@ -1806,19 +1799,6 @@ page {
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
   overflow: hidden;
-  margin-bottom: 4px;
-}
-
-.replay-mini-foot {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-}
-
-.replay-mini-author,
-.replay-mini-views {
-  font-size: 11px;
-  color: #64748b;
 }
 
 .meta-sep {
