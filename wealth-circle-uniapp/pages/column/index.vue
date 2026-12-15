@@ -1,913 +1,1177 @@
 <template>
-  <view class="column-page">
-    <!-- 1. 顶部状态栏透明占位（App 端 WebView 全屏需避让状态栏/灵动岛） -->
+  <view class="academy-page">
+    <!-- 顶部状态栏安全区衬底 -->
     <view class="status-bar-spacer"></view>
 
-    <!-- 2. 学习中心顶部旗舰 Tab 导航栏 (Sticky Bar) -->
-    <view class="learning-top-nav-bar">
-      <view class="nav-tabs-track">
-        <!-- 专栏 Tab -->
-        <view 
-          class="editorial-tab-item" 
-          :class="{ 'is-active': activeTab === 'column' }"
-          @tap="switchLearningTab('column')"
-        >
-          <view class="tab-title-wrap">
-            <text class="tab-title-text">专栏</text>
+    <!-- 1. 顶部吸顶融合导航（克制标题 + 快捷入口 + 原生下划线 Tab） -->
+    <view class="academy-top-header">
+      <view class="header-brand-row">
+        <text class="academy-title">学院</text>
+        <view class="header-actions-row">
+          <view class="header-asset-btn" @tap="openUnlockedDrawer">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"></path>
+              <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"></path>
+            </svg>
+            <text class="asset-btn-label">已购</text>
+            <text class="asset-btn-count num-tabular">{{ unlockedTotalCount }}</text>
           </view>
-          <view v-if="activeTab === 'column'" class="tab-active-indicator"></view>
-        </view>
 
-        <!-- 课程 Tab -->
-        <view 
-          class="editorial-tab-item" 
-          :class="{ 'is-active': activeTab === 'course' }"
-          @tap="showComingSoon"
-        >
-          <view class="tab-title-wrap">
-            <text class="tab-title-text">课程</text>
+          <view class="header-icon-btn" @tap="openSearchDrawer" aria-label="搜索">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#1e293b" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="11" cy="11" r="8"></circle>
+              <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+            </svg>
           </view>
-          <view v-if="activeTab === 'course'" class="tab-active-indicator"></view>
-        </view>
-
-        <!-- 直播 Tab -->
-        <view 
-          class="editorial-tab-item" 
-          :class="{ 'is-active': activeTab === 'live' }"
-          @tap="showComingSoon"
-        >
-          <view class="tab-title-wrap">
-            <text class="tab-title-text">直播</text>
-          </view>
-          <view v-if="activeTab === 'live'" class="tab-active-indicator"></view>
         </view>
       </view>
 
-      <!-- 右侧优雅电脑端快捷入口 -->
-      <view class="nav-pc-entry-chip" @tap="openPcGuideModal('nav')">
-        <svg class="pc-chip-svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-          <rect x="2" y="3" width="20" height="14" rx="2" ry="2"></rect>
-          <line x1="8" y1="21" x2="16" y2="21"></line>
-          <line x1="12" y1="17" x2="12" y2="21"></line>
-        </svg>
-        <text class="pc-chip-label">电脑端</text>
+      <!-- 原生级下划线导航栏 -->
+      <view class="lens-tabs-row">
+        <view
+          v-for="lens in lensOptions"
+          :key="lens.key"
+          class="lens-tab-item"
+          :class="{ 'is-active': activeLens === lens.key }"
+          @tap="switchLens(lens.key)"
+        >
+          <view class="lens-tab-label-wrap">
+            <text class="lens-tab-text">{{ lens.label }}</text>
+            <view
+              v-if="lens.key === 'live' && liveSpotlight && liveSpotlight.status === 'live'"
+              class="lens-live-dot"
+            ></view>
+          </view>
+          <view class="lens-tab-indicator"></view>
+        </view>
       </view>
     </view>
 
-    <!-- ==================== 视图 1：专栏 TAB (完整保留原有高质感阅读体系) ==================== -->
-    <view v-if="activeTab === 'column'" class="tab-pane-column">
-      <!-- 最近阅读视觉中心大卡 (左文右画黄金构图 + 双行大字标题 + 立体书卷星轨插画) -->
-      <view v-if="lastReadArticle" class="recent-read-section">
-        <view class="recent-card-wrapper" @tap="handleResumeReading">
-          <view class="recent-paper-card">
-            <!-- 右侧主视觉装饰插画：微立体展开书卷 + 星轨光环 + 垂挂书签（浅雅水印级质感） -->
-            <svg class="recent-hero-illust" width="148" height="136" viewBox="0 0 148 136" fill="none" xmlns="http://www.w3.org/2000/svg">
-              <defs>
-                <linearGradient id="bookPageLeft" x1="0" y1="0" x2="1" y2="1">
-                  <stop offset="0%" stop-color="#ffffff" stop-opacity="0.9"/>
-                  <stop offset="100%" stop-color="#ecfdf5" stop-opacity="0.7"/>
-                </linearGradient>
-                <linearGradient id="bookPageRight" x1="0" y1="0" x2="1" y2="1">
-                  <stop offset="0%" stop-color="#f0fdf4" stop-opacity="0.85"/>
-                  <stop offset="100%" stop-color="#d1fae5" stop-opacity="0.55"/>
-                </linearGradient>
-                <linearGradient id="bookCoverGrad" x1="0" y1="0" x2="1" y2="1">
-                  <stop offset="0%" stop-color="#10b981" stop-opacity="0.14"/>
-                  <stop offset="100%" stop-color="#059669" stop-opacity="0.06"/>
-                </linearGradient>
-              </defs>
-
-              <!-- 背景大号星轨虚线环与实线环 -->
-              <ellipse cx="102" cy="68" rx="68" ry="44" transform="rotate(-18 102 68)" stroke="rgba(16, 185, 129, 0.10)" stroke-width="1" stroke-dasharray="3 4"/>
-              <ellipse cx="104" cy="68" rx="48" ry="29" transform="rotate(-18 104 68)" stroke="rgba(16, 185, 129, 0.07)" stroke-width="1"/>
-
-              <!-- 悬浮立体书卷主图形 -->
-              <g transform="translate(52, 34) rotate(-8)">
-                <!-- 底层精装硬壳书封阴影与衬底 -->
-                <path d="M34 11C21 11 9 15.5 2 22V66C9 59.5 21 55 34 55C47 55 59 59.5 66 66V22C59 15.5 47 11 34 11Z" fill="url(#bookCoverGrad)" stroke="rgba(16, 185, 129, 0.16)" stroke-width="1.1" stroke-linejoin="round"/>
-                <!-- 左半页书页 -->
-                <path d="M34 8C22 8 11 12.5 5 18.5V60C11 54 22 49.5 34 49.5V8Z" fill="url(#bookPageLeft)" stroke="rgba(16, 185, 129, 0.20)" stroke-width="1.1" stroke-linejoin="round"/>
-                <!-- 右半页书页 -->
-                <path d="M34 8C46 8 57 12.5 63 18.5V60C57 54 46 49.5 34 49.5V8Z" fill="url(#bookPageRight)" stroke="rgba(16, 185, 129, 0.22)" stroke-width="1.1" stroke-linejoin="round"/>
-                <!-- 左页内文装饰线 -->
-                <line x1="12" y1="23" x2="27" y2="19.5" stroke="rgba(16, 185, 129, 0.20)" stroke-width="1.3" stroke-linecap="round"/>
-                <line x1="12" y1="30" x2="27" y2="26.5" stroke="rgba(16, 185, 129, 0.14)" stroke-width="1.2" stroke-linecap="round"/>
-                <line x1="12" y1="37" x2="23" y2="34.5" stroke="rgba(16, 185, 129, 0.12)" stroke-width="1.2" stroke-linecap="round"/>
-                <!-- 右页内文装饰线 -->
-                <line x1="41" y1="19.5" x2="56" y2="23" stroke="rgba(5, 150, 105, 0.20)" stroke-width="1.3" stroke-linecap="round"/>
-                <line x1="41" y1="26.5" x2="56" y2="30" stroke="rgba(5, 150, 105, 0.14)" stroke-width="1.2" stroke-linecap="round"/>
-                <line x1="41" y1="34" x2="52" y2="36.5" stroke="rgba(5, 150, 105, 0.12)" stroke-width="1.2" stroke-linecap="round"/>
-                <!-- 书缝夹着的浅金微书签丝带 -->
-                <path d="M32 49.5H36.5V65L34.25 62L32 65V49.5Z" fill="rgba(245, 158, 11, 0.42)"/>
-              </g>
-
-              <!-- 星芒与轨道微粒点缀 -->
-              <path d="M46 22L47.8 27.2L53 29L47.8 30.8L46 36L44.2 30.8L39 29L44.2 27.2L46 22Z" fill="rgba(16, 185, 129, 0.15)"/>
-              <path d="M122 18L123.1 21.4L126.5 22.5L123.1 23.6L122 27L120.9 23.6L117.5 22.5L120.9 21.4L122 18Z" fill="rgba(245, 158, 11, 0.24)"/>
-              <circle cx="34" cy="54" r="2" fill="rgba(16, 185, 129, 0.12)"/>
-              <circle cx="130" cy="48" r="2.2" fill="rgba(16, 185, 129, 0.14)"/>
+    <!-- ==================== 视图 A：全部（学院聚合大厅） ==================== -->
+    <view v-if="activeLens === 'all'" class="hub-container">
+      <!-- 1. 直播演播焦点舞台 -->
+      <view class="hub-block hub-live-block">
+        <view class="block-head">
+          <text class="block-title">直播与回放</text>
+          <view class="block-more" @tap="switchLens('live')">
+            <text class="block-more-txt">全部</text>
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="9 18 15 12 9 6"></polyline>
             </svg>
+          </view>
+        </view>
 
-            <!-- 左侧内容纵列：眉题专栏 -> 双行大标题 -> 底部实体胶囊按钮 -->
-            <view class="recent-content-col">
-              <!-- 1. 顶部眉题：书签标 + 最近阅读 · 所属专栏 -->
-              <view class="recent-eyebrow-row">
-                <view class="recent-badge-tag">
-                  <svg class="recent-bookmark-svg" width="11" height="11" viewBox="0 0 24 24" fill="#059669" stroke="#059669" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                    <path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"></path>
-                  </svg>
-                  <text class="kicker-text">最近阅读</text>
+        <!-- 自适应演播主卡（多场并发时切换为顶部轮播） -->
+        <view v-if="heroLiveList.length" class="hero-carousel-wrap is-hub">
+          <swiper
+            v-if="heroLiveList.length > 1"
+            class="hero-swiper"
+            :current="heroSwiperIdx"
+            :autoplay="true"
+            :interval="4500"
+            :duration="420"
+            :circular="true"
+            @change="onHeroSwiperChange"
+          >
+            <swiper-item v-for="item in heroLiveList" :key="item.id">
+              <view class="studio-hero-card is-in-swiper" @tap="goLiveDetail(item)">
+                <image :src="item.cover" class="studio-hero-bg" mode="aspectFill" />
+                <view class="studio-hero-scrim"></view>
+
+                <view class="studio-hero-content">
+                  <view class="studio-top-meta">
+                    <view class="studio-status-pill" :class="'is-' + getHeroCardMode(item)">
+                      <view v-if="getHeroCardMode(item) === 'live'" class="live-eq-bars">
+                        <view class="eq-bar b1"></view>
+                        <view class="eq-bar b2"></view>
+                        <view class="eq-bar b3"></view>
+                      </view>
+                      <view v-else class="status-dot-mini" :class="'is-' + getHeroCardMode(item)"></view>
+                      <text class="studio-status-txt num-tabular">{{ getHeroCardHud(item) }}</text>
+                    </view>
+                    <text class="studio-cat-tag">{{ item.columnTag }}</text>
+                  </view>
+
+                  <view class="studio-bottom-block">
+                    <text class="studio-hero-title">{{ item.title }}</text>
+                    <view class="studio-hero-footer">
+                      <view class="studio-speaker">
+                        <image :src="item.creatorAvatar" class="speaker-avatar" mode="aspectFill" />
+                        <text class="speaker-name">{{ item.creator }}</text>
+                      </view>
+
+                      <view v-if="getHeroCardMode(item) === 'live'" class="studio-cta is-live">
+                        <svg width="10" height="10" viewBox="0 0 24 24" fill="currentColor">
+                          <polygon points="6 4 20 12 6 20 6 4"></polygon>
+                        </svg>
+                        <text class="studio-cta-txt">进入直播间</text>
+                      </view>
+                      <view
+                        v-else-if="getHeroCardMode(item) === 'upcoming'"
+                        class="studio-cta"
+                        :class="isLiveReserved(item.id) ? 'is-muted' : 'is-live'"
+                        @tap.stop="learningActions.toggleLiveReserve(item)"
+                      >
+                        <text class="studio-cta-txt">{{ isLiveReserved(item.id) ? '已预约' : '预约直播' }}</text>
+                      </view>
+                      <view v-else class="studio-cta is-live">
+                        <text class="studio-cta-txt">观看回放</text>
+                      </view>
+                    </view>
+                  </view>
                 </view>
-                <text class="recent-col-title">{{ lastReadColumn ? lastReadColumn.title : '' }}</text>
+              </view>
+            </swiper-item>
+          </swiper>
+
+          <view v-else class="studio-hero-card is-in-swiper" @tap="goLiveDetail(heroLiveList[0])">
+            <image :src="heroLiveList[0].cover" class="studio-hero-bg" mode="aspectFill" />
+            <view class="studio-hero-scrim"></view>
+
+            <view class="studio-hero-content">
+              <view class="studio-top-meta">
+                <view class="studio-status-pill" :class="'is-' + getHeroCardMode(heroLiveList[0])">
+                  <view v-if="getHeroCardMode(heroLiveList[0]) === 'live'" class="live-eq-bars">
+                    <view class="eq-bar b1"></view>
+                    <view class="eq-bar b2"></view>
+                    <view class="eq-bar b3"></view>
+                  </view>
+                  <view v-else class="status-dot-mini" :class="'is-' + getHeroCardMode(heroLiveList[0])"></view>
+                  <text class="studio-status-txt num-tabular">{{ getHeroCardHud(heroLiveList[0]) }}</text>
+                </view>
+                <text class="studio-cat-tag">{{ heroLiveList[0].columnTag }}</text>
               </view>
 
-              <!-- 2. 中部核心：大字号双行文章主标题（成为页面视觉中心） -->
-              <view class="recent-main-row">
-                <text class="recent-headline-hero">{{ lastReadArticle.title }}</text>
-              </view>
+              <view class="studio-bottom-block">
+                <text class="studio-hero-title">{{ heroLiveList[0].title }}</text>
+                <view class="studio-hero-footer">
+                  <view class="studio-speaker">
+                    <image :src="heroLiveList[0].creatorAvatar" class="speaker-avatar" mode="aspectFill" />
+                    <text class="speaker-name">{{ heroLiveList[0].creator }}</text>
+                  </view>
 
-              <!-- 3. 底部行动栏：实体翠绿胶囊按钮 -->
-              <view class="recent-footer-row">
-                <view class="recent-cta-btn">
-                  <text class="recent-cta-label">继续阅读</text>
-                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
-                    <polyline points="9 18 15 12 9 6"></polyline>
-                  </svg>
+                  <view v-if="getHeroCardMode(heroLiveList[0]) === 'live'" class="studio-cta is-live">
+                    <svg width="10" height="10" viewBox="0 0 24 24" fill="currentColor">
+                      <polygon points="6 4 20 12 6 20 6 4"></polygon>
+                    </svg>
+                    <text class="studio-cta-txt">进入直播间</text>
+                  </view>
+                  <view
+                    v-else-if="getHeroCardMode(heroLiveList[0]) === 'upcoming'"
+                    class="studio-cta"
+                    :class="isLiveReserved(heroLiveList[0].id) ? 'is-muted' : 'is-live'"
+                    @tap.stop="learningActions.toggleLiveReserve(heroLiveList[0])"
+                  >
+                    <text class="studio-cta-txt">{{ isLiveReserved(heroLiveList[0].id) ? '已预约' : '预约直播' }}</text>
+                  </view>
+                  <view v-else class="studio-cta is-live">
+                    <text class="studio-cta-txt">观看回放</text>
+                  </view>
                 </view>
               </view>
             </view>
           </view>
 
-          <!-- 底部微露的第二层书页叠边 -->
-          <view class="recent-paper-underlay"></view>
+          <view v-if="heroLiveList.length > 1" class="hero-dots-row">
+            <view
+              v-for="(item, idx) in heroLiveList"
+              :key="item.id"
+              class="hero-dot"
+              :class="{ 'is-active': heroSwiperIdx === idx }"
+              @tap="heroSwiperIdx = idx"
+            ></view>
+          </view>
+        </view>
+
+        <!-- 近期回放与竖屏直播贴边横滑轨道 -->
+        <scroll-view class="bleed-scroll-rail replay-rail" :scroll-x="true" :show-scrollbar="false">
+          <view class="rail-track">
+            <view
+              v-for="rep in hubLiveRailItems"
+              :key="rep.id"
+              class="replay-card-mini"
+              @tap="goLiveDetail(rep)"
+            >
+              <view class="replay-thumb-box">
+                <image :src="rep.cover" class="replay-thumb-img" mode="aspectFill" />
+                <view class="replay-thumb-scrim"></view>
+                <view class="replay-corner-pill">
+                  <view
+                    class="corner-dot"
+                    :class="rep.status === 'live' ? 'is-live' : getReplayBadgeClass(rep)"
+                  ></view>
+                  <text class="corner-txt num-tabular">
+                    {{ rep.status === 'live' ? '直播中' : getReplayCornerLabel(rep) }}
+                  </text>
+                </view>
+                <text class="replay-dur-txt num-tabular">
+                  {{ rep.status === 'live' ? `${rep.participantsCount}在线` : formatShortDuration(rep.recordDuration) }}
+                </text>
+              </view>
+              <text class="replay-mini-title">{{ rep.title }}</text>
+              <view class="replay-mini-foot">
+                <text class="replay-mini-author">{{ rep.creator }}</text>
+                <text class="meta-sep">·</text>
+                <text class="replay-mini-views num-tabular">
+                  {{ rep.status === 'live' ? rep.columnTag : `${rep.viewsCount}次观看` }}
+                </text>
+              </view>
+            </view>
+          </view>
+        </scroll-view>
+      </view>
+
+      <!-- 2. 体系课程贴边横滑橱窗 -->
+      <view class="hub-block hub-course-block">
+        <view class="block-head">
+          <text class="block-title">体系课程</text>
+          <view class="block-more" @tap="switchLens('course')">
+            <text class="block-more-txt num-tabular">全部 {{ coursesList.length }}</text>
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="9 18 15 12 9 6"></polyline>
+            </svg>
+          </view>
+        </view>
+
+        <scroll-view class="bleed-scroll-rail course-rail" :scroll-x="true" :show-scrollbar="false">
+          <view class="rail-track">
+            <view
+              v-for="course in hubOrderedCourses"
+              :key="course.id"
+              class="course-rail-card"
+              @tap="goCourseDetail(course)"
+            >
+              <view class="course-rail-cover-wrap">
+                <image :src="course.cover" class="course-rail-cover" mode="aspectFill" />
+                <view class="course-rail-scrim"></view>
+                <view class="course-level-tag">
+                  <text class="course-level-txt">{{ course.level }}</text>
+                </view>
+                <text class="course-rail-meta num-tabular">{{ course.lessonsCount }}节 · {{ course.totalDuration }}</text>
+              </view>
+
+              <view class="course-rail-body">
+                <text class="course-rail-title">{{ course.title }}</text>
+                <view class="course-rail-author-row">
+                  <image :src="course.instructorAvatar" class="author-tiny-avatar" mode="aspectFill" />
+                  <text class="course-rail-author">{{ course.instructor }}</text>
+                </view>
+
+                <!-- 已购课程：进度条 + 继续学习 -->
+                <view v-if="isCourseUnlocked(course)" class="course-rail-progress">
+                  <view class="progress-track">
+                    <view
+                      class="progress-fill"
+                      :style="{ width: getCourseProgressPct(course) + '%' }"
+                    ></view>
+                  </view>
+                  <view class="progress-info-row">
+                    <text class="progress-txt num-tabular">已学 {{ getCourseCompletedCount(course) }}/{{ course.lessonsCount }} 节</text>
+                    <text class="progress-go">继续 ›</text>
+                  </view>
+                </view>
+
+                <!-- 未购课程：克制价格与人数 -->
+                <view v-else class="course-rail-price-row">
+                  <template v-if="!isIosPayChannel">
+                    <view class="price-inline num-tabular">
+                      <text class="price-sym">¥</text>
+                      <text class="price-num">{{ course.price }}</text>
+                      <text v-if="course.originPrice" class="price-old">¥{{ course.originPrice }}</text>
+                    </view>
+                    <text class="students-count num-tabular">{{ course.studentsCount }}人在学</text>
+                  </template>
+                  <template v-else>
+                    <text class="students-count num-tabular">{{ course.studentsCount }}人在学</text>
+                    <text class="ios-lock-txt">未解锁</text>
+                  </template>
+                </view>
+              </view>
+            </view>
+          </view>
+        </scroll-view>
+      </view>
+    </view>
+
+    <!-- ==================== 视图 B：直播与回放专场 ==================== -->
+    <view v-else-if="activeLens === 'live'" class="lens-pane">
+      <!-- 1. 焦点演播主卡（多场直播并发时自动轮播，单场时静态展示） -->
+      <view v-if="heroLiveList.length" class="hero-carousel-wrap is-tall">
+        <swiper
+          v-if="heroLiveList.length > 1"
+          class="hero-swiper is-tall"
+          :current="heroSwiperIdx"
+          :autoplay="true"
+          :interval="4500"
+          :duration="420"
+          :circular="true"
+          @change="onHeroSwiperChange"
+        >
+          <swiper-item v-for="item in heroLiveList" :key="item.id">
+            <view class="studio-hero-card is-tall is-in-swiper" @tap="goLiveDetail(item)">
+              <image :src="item.cover" class="studio-hero-bg" mode="aspectFill" />
+              <view class="studio-hero-scrim"></view>
+              <view class="studio-hero-content">
+                <view class="studio-top-meta">
+                  <view class="studio-status-pill" :class="'is-' + getHeroCardMode(item)">
+                    <view v-if="getHeroCardMode(item) === 'live'" class="live-eq-bars">
+                      <view class="eq-bar b1"></view>
+                      <view class="eq-bar b2"></view>
+                      <view class="eq-bar b3"></view>
+                    </view>
+                    <view v-else class="status-dot-mini" :class="'is-' + getHeroCardMode(item)"></view>
+                    <text class="studio-status-txt num-tabular">{{ getHeroCardHud(item) }}</text>
+                  </view>
+                  <text class="studio-cat-tag">{{ item.columnTag }}</text>
+                </view>
+
+                <view class="studio-bottom-block">
+                  <text class="studio-hero-title">{{ item.title }}</text>
+                  <view class="studio-hero-footer">
+                    <view class="studio-speaker">
+                      <image :src="item.creatorAvatar" class="speaker-avatar" mode="aspectFill" />
+                      <text class="speaker-name">{{ item.creator }}</text>
+                    </view>
+                    <view v-if="getHeroCardMode(item) === 'live'" class="studio-cta is-live">
+                      <svg width="10" height="10" viewBox="0 0 24 24" fill="currentColor">
+                        <polygon points="6 4 20 12 6 20 6 4"></polygon>
+                      </svg>
+                      <text class="studio-cta-txt">进入直播间</text>
+                    </view>
+                    <view
+                      v-else-if="getHeroCardMode(item) === 'upcoming'"
+                      class="studio-cta"
+                      :class="isLiveReserved(item.id) ? 'is-muted' : 'is-live'"
+                      @tap.stop="learningActions.toggleLiveReserve(item)"
+                    >
+                      <text class="studio-cta-txt">{{ isLiveReserved(item.id) ? '已预约' : '预约直播' }}</text>
+                    </view>
+                    <view v-else class="studio-cta is-live">
+                      <text class="studio-cta-txt">观看回放</text>
+                    </view>
+                  </view>
+                </view>
+              </view>
+            </view>
+          </swiper-item>
+        </swiper>
+
+        <view v-else class="studio-hero-card is-tall is-in-swiper" @tap="goLiveDetail(heroLiveList[0])">
+          <image :src="heroLiveList[0].cover" class="studio-hero-bg" mode="aspectFill" />
+          <view class="studio-hero-scrim"></view>
+          <view class="studio-hero-content">
+            <view class="studio-top-meta">
+              <view class="studio-status-pill" :class="'is-' + getHeroCardMode(heroLiveList[0])">
+                <view v-if="getHeroCardMode(heroLiveList[0]) === 'live'" class="live-eq-bars">
+                  <view class="eq-bar b1"></view>
+                  <view class="eq-bar b2"></view>
+                  <view class="eq-bar b3"></view>
+                </view>
+                <view v-else class="status-dot-mini" :class="'is-' + getHeroCardMode(heroLiveList[0])"></view>
+                <text class="studio-status-txt num-tabular">{{ getHeroCardHud(heroLiveList[0]) }}</text>
+              </view>
+              <text class="studio-cat-tag">{{ heroLiveList[0].columnTag }}</text>
+            </view>
+
+            <view class="studio-bottom-block">
+              <text class="studio-hero-title">{{ heroLiveList[0].title }}</text>
+              <view class="studio-hero-footer">
+                <view class="studio-speaker">
+                  <image :src="heroLiveList[0].creatorAvatar" class="speaker-avatar" mode="aspectFill" />
+                  <text class="speaker-name">{{ heroLiveList[0].creator }}</text>
+                </view>
+                <view v-if="getHeroCardMode(heroLiveList[0]) === 'live'" class="studio-cta is-live">
+                  <svg width="10" height="10" viewBox="0 0 24 24" fill="currentColor">
+                    <polygon points="6 4 20 12 6 20 6 4"></polygon>
+                  </svg>
+                  <text class="studio-cta-txt">进入直播间</text>
+                </view>
+                <view
+                  v-else-if="getHeroCardMode(heroLiveList[0]) === 'upcoming'"
+                  class="studio-cta"
+                  :class="isLiveReserved(heroLiveList[0].id) ? 'is-muted' : 'is-live'"
+                  @tap.stop="learningActions.toggleLiveReserve(heroLiveList[0])"
+                >
+                  <text class="studio-cta-txt">{{ isLiveReserved(heroLiveList[0].id) ? '已预约' : '预约直播' }}</text>
+                </view>
+                <view v-else class="studio-cta is-live">
+                  <text class="studio-cta-txt">观看回放</text>
+                </view>
+              </view>
+            </view>
+          </view>
+        </view>
+
+        <view v-if="heroLiveList.length > 1" class="hero-dots-row">
+          <view
+            v-for="(item, idx) in heroLiveList"
+            :key="item.id"
+            class="hero-dot"
+            :class="{ 'is-active': heroSwiperIdx === idx }"
+            @tap="heroSwiperIdx = idx"
+          ></view>
         </view>
       </view>
 
-      <!-- 3. 筛选与排序控制条 (Sticky Bar) -->
-      <view class="controls-sticky-bar">
-        <view class="controls-inner-row">
-          <!-- 分类下拉选择器 -->
-          <view class="dropdown-trigger-btn" @tap="isDropdownOpen = !isDropdownOpen">
-            <text class="dropdown-label">{{ selectedCategoryName }}</text>
-            <svg class="dropdown-caret" :class="{ 'is-flipped': isDropdownOpen }" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#64748b" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+      <!-- 2. 直播排期（精致 iOS 分组日程卡） -->
+      <view class="pane-section-head">
+        <text class="block-title">直播排期</text>
+        <text class="pane-head-meta num-tabular">{{ liveUpcomingList.length }} 场预告</text>
+      </view>
+
+      <view class="schedule-grouped-card">
+        <view
+          v-for="(item, idx) in liveUpcomingList"
+          :key="item.id"
+          class="schedule-row"
+          :class="{ 'is-last': idx === liveUpcomingList.length - 1 }"
+          @tap="goLiveDetail(item)"
+        >
+          <text class="schedule-topic">{{ item.title }}</text>
+
+          <view class="schedule-bottom-row">
+            <view class="schedule-meta-left">
+              <text class="schedule-time-pill num-tabular">{{ item.dateBadge }} {{ item.timeBadge }}</text>
+              <image :src="item.creatorAvatar" class="schedule-avatar" mode="aspectFill" />
+              <text class="schedule-speaker">{{ item.creator }}</text>
+              <text class="meta-sep">·</text>
+              <text class="schedule-cnt num-tabular">{{ item.participantsCount }}人预约</text>
+            </view>
+
+            <view
+              class="schedule-action-pill"
+              :class="{ 'is-reserved': isLiveReserved(item.id) }"
+              @tap.stop="learningActions.toggleLiveReserve(item)"
+            >
+              <text class="schedule-action-txt">{{ isLiveReserved(item.id) ? '已预约' : '预约' }}</text>
+            </view>
+          </view>
+        </view>
+      </view>
+
+      <!-- 3. 往期回放（单行不换行横向筛选 + 精致列表） -->
+      <view class="pane-section-head is-spaced">
+        <text class="block-title">往期回放</text>
+        <view class="access-dropdown-wrap">
+          <view v-if="accessMenuOpen" class="dropdown-backdrop" @tap="accessMenuOpen = false"></view>
+          <view class="access-switch-btn" :class="{ 'is-open': accessMenuOpen }" @tap.stop="accessMenuOpen = !accessMenuOpen">
+            <text class="access-switch-txt">{{ currentReplayAccessLabel }}</text>
+            <svg
+              class="access-chevron"
+              :class="{ 'is-open': accessMenuOpen }"
+              width="12"
+              height="12"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2.3"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            >
               <polyline points="6 9 12 15 18 9"></polyline>
             </svg>
           </view>
 
-          <!-- 排序方式切换 -->
-          <view class="sort-trigger-btn" @tap="isSortMenuOpen = !isSortMenuOpen">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#64748b" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-              <line x1="21" y1="10" x2="3" y2="10"></line>
-              <line x1="21" y1="6" x2="3" y2="6"></line>
-              <line x1="21" y1="14" x2="3" y2="14"></line>
-              <line x1="21" y1="18" x2="3" y2="18"></line>
-            </svg>
-            <text class="sort-label">{{ currentSortLabel }}</text>
-          </view>
-        </view>
-
-        <!-- 下拉分类弹出菜单 (8px 圆角) -->
-        <view v-if="isDropdownOpen" class="dropdown-popover-menu">
-          <view 
-            v-for="cat in categoryOptions" 
-            :key="cat.key"
-            class="dropdown-option-item"
-            :class="{ 'is-selected': selectedCategoryKey === cat.key }"
-            @tap="selectCategory(cat)"
-          >
-            <text class="cat-option-name">{{ cat.label }}</text>
-            <text class="cat-option-count">({{ cat.count }})</text>
-            <svg v-if="selectedCategoryKey === cat.key" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#10b981" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
-              <polyline points="20 6 9 17 4 12"></polyline>
-            </svg>
-          </view>
-        </view>
-
-        <!-- 排序弹出菜单 (8px 圆角) -->
-        <view v-if="isSortMenuOpen" class="sort-popover-menu">
-          <view 
-            v-for="st in sortOptions" 
-            :key="st.key"
-            class="sort-option-item"
-            :class="{ 'is-selected': selectedSortKey === st.key }"
-            @tap="selectSort(st)"
-          >
-            <text class="sort-option-name">{{ st.label }}</text>
-            <svg v-if="selectedSortKey === st.key" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#10b981" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
-              <polyline points="20 6 9 17 4 12"></polyline>
-            </svg>
+          <view v-if="accessMenuOpen" class="access-dropdown-menu" @tap.stop>
+            <view
+              v-for="opt in replayAccessOptions"
+              :key="opt.key"
+              class="access-dropdown-item"
+              :class="{ 'is-active': replayAccessFilter === opt.key }"
+              @tap="selectReplayAccessFilter(opt.key)"
+            >
+              <text class="access-dropdown-txt">{{ opt.label }}</text>
+              <svg
+                v-if="replayAccessFilter === opt.key"
+                width="13"
+                height="13"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="#059669"
+                stroke-width="2.5"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              >
+                <polyline points="20 6 9 17 4 12"></polyline>
+              </svg>
+            </view>
           </view>
         </view>
       </view>
 
-      <!-- 遮罩层 (点击收起下拉框) -->
-      <view v-if="isDropdownOpen || isSortMenuOpen" class="backdrop-mask" @tap="closePopovers"></view>
+      <scroll-view class="chips-scroll-bar" :scroll-x="true" :show-scrollbar="false">
+        <view class="chips-track">
+          <view
+            class="chip-pill"
+            :class="{ 'is-active': selectedLiveCategory === '' }"
+            @tap="selectedLiveCategory = ''"
+          >
+            <text class="chip-pill-txt">全部</text>
+          </view>
+          <view
+            v-for="cat in liveCategories"
+            :key="cat"
+            class="chip-pill"
+            :class="{ 'is-active': selectedLiveCategory === cat }"
+            @tap="selectedLiveCategory = cat"
+          >
+            <text class="chip-pill-txt">{{ cat }}</text>
+          </view>
+        </view>
+      </scroll-view>
 
-      <!-- 4. 专栏目录树手风琴折叠列表 (Accordion Column Tree - 1:1 精准还原用户参考图) -->
-      <view class="column-tree-container">
-        <view 
-          v-for="col in displayedColumns" 
-          :key="col.id" 
-          class="column-accordion-group"
+      <view v-if="filteredReplays.length > 0" class="replay-list-card">
+        <view
+          v-for="(rep, idx) in filteredReplays"
+          :key="rep.id"
+          class="replay-list-row"
+          :class="{ 'is-last': idx === filteredReplays.length - 1 }"
+          @tap="goLiveDetail(rep)"
         >
-          <!-- 专栏手风琴标题横栏 -->
-          <view class="column-group-header" @tap="toggleColumnFold(col.id)">
-            <view class="header-left-info">
-              <!-- 专栏叠层小图标 (纯矢量 SVG) -->
-              <svg class="col-stack-svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#64748b" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                <polygon points="12 2 2 7 12 12 22 7 12 2"></polygon>
-                <polyline points="2 17 12 22 22 17"></polyline>
-                <polyline points="2 12 12 17 22 12"></polyline>
-              </svg>
-
-              <!-- 专栏标题 -->
-              <text class="column-title-text">{{ col.title }}</text>
-
-              <!-- 状态图标 (纯矢量 SVG：沙漏或已完结标，绝不使用系统 emoji) -->
-              <view class="col-status-indicator">
-                <svg v-if="col.statusType === 'updating'" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#f59e0b" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-                  <path d="M5 22h14"></path>
-                  <path d="M5 2h14"></path>
-                  <path d="M17 22v-4.172a2 2 0 0 0-.586-1.414L12 12l-4.414 4.414A2 2 0 0 0 7 17.828V22"></path>
-                  <path d="M7 2v4.172a2 2 0 0 0 .586 1.414L12 12l4.414-4.414A2 2 0 0 0 17 6.172V2"></path>
-                </svg>
-                <svg v-else width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#10b981" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
-                  <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path>
-                  <polyline points="22 4 12 14.01 9 11.01"></polyline>
-                </svg>
-              </view>
-
-              <!-- 篇章总数 -->
-              <text class="col-count-text">({{ col.chapters.length }})</text>
+          <view class="replay-list-thumb">
+            <image :src="rep.cover" class="replay-thumb-img" mode="aspectFill" />
+            <view class="replay-thumb-scrim"></view>
+            <view class="replay-corner-pill is-compact">
+              <view class="corner-dot" :class="getReplayBadgeClass(rep)"></view>
+              <text class="corner-txt num-tabular">{{ getReplayCornerLabel(rep) }}</text>
             </view>
-
-            <!-- 右侧：分享胶囊按钮 + 折叠箭头 -->
-            <view class="header-right-actions">
-              <view class="col-share-pill" @tap.stop="handleShareColumn(col)">
-                <text class="col-share-label">分享</text>
-              </view>
-              <view class="col-caret-icon" :class="{ 'is-expanded': isColumnExpanded(col.id) }">
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#94a3b8" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
-                  <polyline points="6 9 12 15 18 9"></polyline>
-                </svg>
-              </view>
-            </view>
+            <text class="replay-dur-txt num-tabular">{{ formatShortDuration(rep.recordDuration) }}</text>
           </view>
 
-          <!-- 展开后的篇章章节列表 (精准对齐参考截图排版) -->
-          <view v-if="isColumnExpanded(col.id)" class="column-chapters-list">
-            <view 
-              v-for="(chapter, idx) in col.chapters" 
-              :key="chapter.id"
-              class="chapter-row-item"
-              :class="{ 'is-last': idx === col.chapters.length - 1 }"
-              @tap="handleOpenChapter(col.id, chapter.id)"
-            >
-              <!-- 左侧圆点 Bullet -->
-              <view class="chapter-bullet-box">
-                <view class="bullet-dot" :class="{ 'is-read-bullet': isArticleRead(chapter.id) }"></view>
-              </view>
-
-              <!-- 篇章主标题与主题标签 -->
-              <view class="chapter-title-col">
-                <text 
-                  class="chapter-title-text"
-                  :class="{ 'is-read': isArticleRead(chapter.id), 'is-unread': !isArticleRead(chapter.id) }"
-                >
-                  {{ chapter.title }}
-                </text>
-              </view>
-
-              <!-- 右侧「新」橙色微标 (仅在未读且为新篇章时显示) -->
-              <view v-if="isNewBadge(chapter)" class="badge-new-box">
-                <text class="badge-new-text">新</text>
-              </view>
+          <view class="replay-list-info">
+            <text class="replay-list-title">{{ rep.title }}</text>
+            <view class="replay-list-meta">
+              <text class="replay-list-author">{{ rep.creator }}</text>
+              <text class="meta-sep">·</text>
+              <text class="replay-list-date num-tabular">{{ rep.scheduledStartTime.split(' ')[0] }}</text>
+            </view>
+            <view class="replay-list-foot">
+              <text class="replay-list-cat">{{ rep.columnTag }}</text>
+              <text class="replay-list-link" :class="getReplayActionClass(rep)">
+                {{ getReplayActionLabel(rep) }} ›
+              </text>
             </view>
           </view>
         </view>
-
-        <!-- 空状态 -->
-        <view v-if="displayedColumns.length === 0" class="empty-state-card">
-          <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="#94a3b8" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-            <circle cx="11" cy="11" r="8"></circle>
-            <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
-          </svg>
-          <text class="empty-hint">当前筛选条件下暂无专栏</text>
-          <button class="btn-reset-filters" @tap="resetAllFilters">重置全部筛选</button>
+      </view>
+      <view v-else class="empty-state-box">
+        <text class="empty-hint">暂无符合条件的回放</text>
+        <view class="btn-reset-chip" @tap="selectedLiveCategory = ''; replayAccessFilter = 'all'">
+          <text class="btn-reset-txt">重置筛选</text>
         </view>
       </view>
     </view>
 
-    <!-- ==================== 视图 2：课程 TAB (体系视频课预览与预约大纲) ==================== -->
-    <view v-else-if="activeTab === 'course'" class="tab-pane-course">
-      <!-- 预热通知横幅：对齐 PC 端体系视频课能力，打通移动端期待 -->
-      <view class="teaser-notice-card" @tap="openPcGuideModal('course')">
-        <view class="teaser-notice-left">
-          <view class="teaser-icon-glow">
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#059669" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-              <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon>
-            </svg>
-          </view>
-          <view class="teaser-notice-texts">
-            <text class="notice-title">移动端视频课堂正在加速研发中</text>
-            <text class="notice-desc">支持抢先查阅全套大纲；高清视频课现已在电脑端上线</text>
+    <!-- ==================== 视图 C：体系课程专场 ==================== -->
+    <view v-else-if="activeLens === 'course'" class="lens-pane">
+      <!-- 分类筛选（强制单行不折行） -->
+      <scroll-view class="chips-scroll-bar" :scroll-x="true" :show-scrollbar="false">
+        <view class="chips-track">
+          <view
+            v-for="cat in courseCategoryTabs"
+            :key="cat.key"
+            class="chip-pill"
+            :class="{ 'is-active': selectedCourseCategory === cat.key }"
+            @tap="selectedCourseCategory = cat.key"
+          >
+            <text class="chip-pill-txt">{{ cat.label }}</text>
           </view>
         </view>
-        <view class="teaser-notice-action">
-          <text class="teaser-go-pc">去电脑端</text>
-          <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="#059669" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+      </scroll-view>
+
+      <!-- 精致书架式课程列表（对标得到 / 极客时间 / 小鹅通移动端） -->
+      <view v-if="filteredCourses.length > 0" class="course-shelf-list">
+        <view
+          v-for="course in filteredCourses"
+          :key="course.id"
+          class="course-shelf-card"
+          @tap="goCourseDetail(course)"
+        >
+          <view class="shelf-cover-wrap">
+            <image :src="course.cover" class="shelf-cover-img" mode="aspectFill" />
+            <view class="shelf-cover-scrim"></view>
+            <text class="shelf-level-txt">{{ course.level }}</text>
+            <text class="shelf-count-txt num-tabular">{{ course.lessonsCount }}节</text>
+          </view>
+
+          <view class="shelf-info-col">
+            <view class="shelf-top-part">
+              <text class="shelf-title">{{ course.title }}</text>
+              <text class="shelf-desc">{{ course.description }}</text>
+            </view>
+
+            <view class="shelf-bottom-part">
+              <view class="shelf-author-row">
+                <image :src="course.instructorAvatar" class="author-tiny-avatar" mode="aspectFill" />
+                <text class="shelf-author-txt">{{ course.instructor }}</text>
+                <text class="meta-sep">·</text>
+                <text class="shelf-dur-txt num-tabular">{{ course.totalDuration }}</text>
+              </view>
+
+              <view class="shelf-footer-row">
+                <template v-if="isCourseUnlocked(course)">
+                  <view class="shelf-progress-wrap">
+                    <view class="progress-track is-inline">
+                      <view
+                        class="progress-fill"
+                        :style="{ width: getCourseProgressPct(course) + '%' }"
+                      ></view>
+                    </view>
+                    <text class="shelf-prog-txt num-tabular">{{ getCourseCompletedCount(course) }}/{{ course.lessonsCount }}节</text>
+                  </view>
+                  <view class="shelf-enter-btn">
+                    <text class="shelf-enter-txt">继续学习</text>
+                  </view>
+                </template>
+                <template v-else-if="!isIosPayChannel">
+                  <view class="price-inline num-tabular">
+                    <text class="price-sym">¥</text>
+                    <text class="price-num">{{ course.price }}</text>
+                    <text v-if="course.originPrice" class="price-old">¥{{ course.originPrice }}</text>
+                  </view>
+                  <text class="students-count num-tabular">{{ course.studentsCount }}人在学</text>
+                </template>
+                <template v-else>
+                  <text class="students-count num-tabular">{{ course.studentsCount }}人在学</text>
+                  <text class="ios-lock-txt">未解锁</text>
+                </template>
+              </view>
+            </view>
+          </view>
+        </view>
+      </view>
+      <view v-else class="empty-state-box">
+        <text class="empty-hint">暂无符合分类的课程</text>
+        <view class="btn-reset-chip" @tap="selectedCourseCategory = 'all'">
+          <text class="btn-reset-txt">查看全部课程</text>
+        </view>
+      </view>
+    </view>
+
+    <!-- ==================== 视图 D：深度专栏（扁平文章信息流，直接铺开） ==================== -->
+    <view v-if="activeLens === 'all' || activeLens === 'column'" class="wx-column-section" :class="{ 'is-standalone': activeLens === 'column' }">
+      <view v-if="activeLens === 'all'" class="wx-section-head">
+        <text class="block-title">深度专栏</text>
+        <view class="block-more" @tap="switchLens('column')">
+          <text class="block-more-txt">全部</text>
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
             <polyline points="9 18 15 12 9 6"></polyline>
           </svg>
         </view>
       </view>
 
-      <!-- 课程卡片列表（参考 PC 端 coursesMock） -->
-      <view class="course-cards-container">
-        <view 
-          v-for="course in coursesList" 
-          :key="course.id"
-          class="course-card-item"
-        >
-          <!-- 封面图 (16:9) + 难度标签 + 课时时长底栏 -->
-          <view class="course-cover-wrap" @tap="openCourseDrawer(course)">
-            <image :src="course.cover" class="course-cover-img" mode="aspectFill" />
-            <view class="course-cover-scrim"></view>
-
-            <!-- 难度等级角标 -->
-            <view class="course-level-badge">
-              <text class="level-badge-text">{{ course.level }}</text>
-            </view>
-
-            <!-- 底部课时规格 HUD -->
-            <view class="course-cover-meta-hud">
-              <text class="hud-text">共 {{ course.lessonsCount }} 节 · {{ course.totalDuration }} · 1080P高清</text>
-            </view>
+      <!-- 横向单行分类筛选胶囊 -->
+      <scroll-view class="wx-chips-scroll" :scroll-x="true" :show-scrollbar="false">
+        <view class="wx-chips-track">
+          <view
+            v-for="cat in categoryOptions"
+            :key="cat.key"
+            class="chip-pill"
+            :class="{ 'is-active': selectedCategoryKey === cat.key }"
+            @tap="selectedCategoryKey = cat.key"
+          >
+            <text class="chip-pill-txt">{{ cat.label }}</text>
           </view>
+        </view>
+      </scroll-view>
 
-          <!-- 课程核心文字信息 -->
-          <view class="course-info-body">
-            <view class="course-title-row" @tap="openCourseDrawer(course)">
-              <text class="course-title-text">{{ course.title }}</text>
-            </view>
-
-            <text class="course-desc-text" @tap="openCourseDrawer(course)">
-              {{ course.description }}
-            </text>
-
-            <!-- 核心模块胶囊 -->
-            <view class="course-modules-row">
-              <view 
-                v-for="mod in course.modules" 
-                :key="mod" 
-                class="course-mod-pill"
+      <!-- 单篇文章扁平信息流（直接铺开） -->
+      <view v-if="visibleFeedArticles.length > 0" class="wx-article-feed">
+        <view
+          v-for="item in visibleFeedArticles"
+          :key="item.chapter.id"
+          class="wx-article-card"
+          :class="{ 'is-read': isArticleRead(item.chapter.id) }"
+          @tap="handleOpenChapter(item.col.id, item.chapter.id)"
+        >
+          <!-- 主内容行：左标题摘要 + 右侧封面图 -->
+          <view class="wx-art-body-row">
+            <view class="wx-art-left">
+              <text
+                class="wx-art-title"
+                :class="{ 'is-read': isArticleRead(item.chapter.id) }"
               >
-                <text class="mod-pill-text">{{ mod }}</text>
-              </view>
+                <text v-if="isNewBadge(item.chapter)" class="wx-art-new">新</text>{{ item.chapter.title }}
+              </text>
+              <text
+                v-if="item.chapter.summary"
+                class="wx-art-summary"
+                :class="{ 'is-read': isArticleRead(item.chapter.id) }"
+              >
+                {{ item.chapter.summary }}
+              </text>
             </view>
 
-            <!-- 底部行动栏：讲师 / 在学与预约统计 + 两个高价值操作按钮 -->
-            <view class="course-card-footer">
-              <view class="course-meta-stats">
-                <text class="meta-instructor">{{ course.instructor }}</text>
-                <text class="meta-dot">·</text>
-                <text class="meta-students">{{ course.studentsCount }} 人在学</text>
-              </view>
-
-              <view class="course-actions-row">
-                <!-- 课表大纲按钮 -->
-                <view class="btn-course-outline" @tap="openCourseDrawer(course)">
-                  <text class="btn-outline-text">课表大纲 ({{ course.lessonsCount }})</text>
-                </view>
-
-                <!-- 预约提醒按钮 (带交互状态) -->
-                <view 
-                  class="btn-course-reserve" 
-                  :class="{ 'is-reserved': isCourseReserved(course.id) }"
-                  @tap="toggleCourseReserve(course)"
-                >
-                  <svg v-if="!isCourseReserved(course.id)" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
-                    <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path>
-                    <path d="M13.73 21a2 2 0 0 1-3.46 0"></path>
-                  </svg>
-                  <svg v-else width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#059669" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
-                    <polyline points="20 6 9 17 4 12"></polyline>
-                  </svg>
-                  <text class="btn-reserve-text">{{ isCourseReserved(course.id) ? '已预约' : '预约上线' }}</text>
-                </view>
-              </view>
-            </view>
+            <image :src="item.thumb" class="wx-art-thumb" mode="aspectFill" />
           </view>
+
+          <!-- 左下角来源行：头像 + 作者 · 所属专栏 -->
+          <view class="wx-art-source-row">
+            <image :src="item.avatar" class="wx-art-avatar" mode="aspectFill" />
+            <text class="wx-art-author" :class="{ 'is-read': isArticleRead(item.chapter.id) }">{{ item.author }}</text>
+            <text class="wx-art-dot">·</text>
+            <text class="wx-art-col" :class="{ 'is-read': isArticleRead(item.chapter.id) }">{{ item.col.title }}</text>
+          </view>
+        </view>
+
+        <!-- 全部大厅底部查看更多入口 -->
+        <view
+          v-if="activeLens === 'all' && filteredFeedArticles.length > visibleFeedArticles.length"
+          class="wx-view-all-btn"
+          @tap="switchLens('column')"
+        >
+          <text class="wx-view-all-txt">查看全部 ›</text>
         </view>
       </view>
 
-      <!-- 电脑端大屏观看指引卡片 -->
-      <view class="pc-guidance-card" @tap="openPcGuideModal('course_card')">
-        <view class="pc-guide-left">
-          <view class="pc-monitor-icon-box">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#10b981" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-              <rect x="2" y="3" width="20" height="14" rx="2" ry="2"></rect>
-              <line x1="8" y1="21" x2="16" y2="21"></line>
-              <line x1="12" y1="17" x2="12" y2="21"></line>
-            </svg>
-          </view>
-          <view class="pc-guide-texts">
-            <text class="pc-guide-head">在电脑端畅享 1080P 高清视频课</text>
-            <text class="pc-guide-sub">支持倍速播放、章节跳选与全套投研课件下载</text>
-          </view>
-        </view>
-        <view class="btn-pc-copy-link" @tap.stop="copyPcUrl">
-          <text class="pc-copy-label">复制网址</text>
+      <view v-else class="empty-state-box">
+        <text class="empty-hint">暂无匹配文章</text>
+        <view class="btn-reset-chip" @tap="resetAllFilters">
+          <text class="btn-reset-txt">查看全部文章</text>
         </view>
       </view>
     </view>
 
-    <!-- ==================== 视图 3：直播 TAB (闭门路演排期与腾讯会议参会) ==================== -->
-    <view v-else-if="activeTab === 'live'" class="tab-pane-live">
-      <!-- 1. 当前高光路演大卡 (Studio 演播室画质) -->
-      <view v-if="liveSpotlight" class="live-spotlight-card">
-        <view class="spotlight-media-box">
-          <image :src="liveSpotlight.cover" class="spotlight-cover-img" mode="aspectFill" />
-          <view class="spotlight-scrim"></view>
-
-          <!-- 状态药丸胶囊 (微呼吸动效) -->
-          <view class="spotlight-live-hud">
-            <view class="live-dot-pulse"></view>
-            <text class="live-hud-text">即将开播 · {{ liveSpotlight.participantsCount }}人已报名</text>
-          </view>
-
-          <!-- 开播时间提醒 -->
-          <view class="spotlight-time-bar">
-            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-              <circle cx="12" cy="12" r="10"></circle>
-              <polyline points="12 6 12 12 16 14"></polyline>
-            </svg>
-            <text class="time-text">{{ liveSpotlight.scheduledStartTime }}</text>
-          </view>
-        </view>
-
-        <!-- 议题标题与主讲人 -->
-        <view class="spotlight-body">
-          <view class="spotlight-category-chip">
-            <text class="category-chip-text">{{ liveSpotlight.columnTag }}</text>
-          </view>
-
-          <text class="spotlight-title-text">{{ liveSpotlight.title }}</text>
-          <text class="spotlight-summary-text">{{ liveSpotlight.summary }}</text>
-
-          <!-- 主讲人名片与参会凭证 -->
-          <view class="spotlight-speaker-row">
-            <image :src="liveSpotlight.creatorAvatar" class="speaker-avatar-img" mode="aspectFill" />
-            <view class="speaker-meta-col">
-              <text class="speaker-name-text">{{ liveSpotlight.creator }}</text>
-              <text class="speaker-title-text">{{ liveSpotlight.creatorTitle }}</text>
-            </view>
-          </view>
-
-          <!-- 腾讯会议门票行动栏 -->
-          <view class="meeting-ticket-action-row">
-            <view class="meeting-code-pill" @tap="copyMeetingCode(liveSpotlight.meetingCode)">
-              <text class="code-label">腾讯会议号:</text>
-              <text class="code-val">{{ formatMeetingCode(liveSpotlight.meetingCode) }}</text>
-              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#64748b" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-                <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
-                <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
-              </svg>
-            </view>
-
-            <view 
-              class="btn-live-reserve"
-              :class="{ 'is-reserved': isLiveReserved(liveSpotlight.id) }"
-              @tap="toggleLiveReserve(liveSpotlight)"
-            >
-              <text class="live-reserve-label">{{ isLiveReserved(liveSpotlight.id) ? '已约开播' : '预约开播' }}</text>
-            </view>
-          </view>
-        </view>
-      </view>
-
-      <!-- 2. 后续闭门排期清单 -->
-      <view class="section-title-wrap">
-        <text class="section-heading">后续闭门路演排期</text>
-        <text class="section-subheading">星友尊享 · 腾讯会议实时互动提问</text>
-      </view>
-
-      <view class="upcoming-calendar-list">
-        <view 
-          v-for="item in liveUpcomingList" 
-          :key="item.id"
-          class="upcoming-calendar-card"
-        >
-          <!-- 左侧：专属日历日期块 -->
-          <view class="calendar-date-badge">
-            <text class="cal-month-day">{{ item.dateBadge }}</text>
-            <text class="cal-time-hour">{{ item.timeBadge }}</text>
-          </view>
-
-          <!-- 中部：路演议题与主讲人 -->
-          <view class="calendar-content-col">
-            <view class="cal-title-row">
-              <text class="cal-tag-label">{{ item.columnTag }}</text>
-              <text class="cal-topic-title">{{ item.title }}</text>
-            </view>
-
-            <text class="cal-summary-brief">{{ item.summary }}</text>
-
-            <view class="cal-speaker-chip">
-              <image :src="item.creatorAvatar" class="cal-host-avatar" mode="aspectFill" />
-              <text class="cal-host-name">{{ item.creator }} · {{ item.creatorTitle }}</text>
-            </view>
-          </view>
-
-          <!-- 右侧：一键复制会议号 -->
-          <view class="calendar-action-col" @tap="copyMeetingCode(item.meetingCode)">
-            <view class="btn-copy-code-sm">
-              <text class="code-sm-text">复制会议号</text>
-            </view>
-          </view>
-        </view>
-      </view>
-
-      <!-- 3. 往期精选录播（电脑端支持回看） -->
-      <view class="section-title-wrap">
-        <text class="section-heading">往期精选路演录播</text>
-        <text class="section-subheading">电脑端现已支持 7 天内限免回看与 AI 纪要</text>
-      </view>
-
-      <view class="replay-records-grid">
-        <view 
-          v-for="rep in liveReplayList" 
-          :key="rep.id"
-          class="replay-record-card"
-          @tap="openPcGuideModal('replay')"
-        >
-          <view class="replay-thumb-wrap">
-            <image :src="rep.cover" class="replay-thumb-img" mode="aspectFill" />
-            <view class="replay-duration-pill">
-              <text class="duration-pill-text">{{ rep.duration }}</text>
-            </view>
-          </view>
-
-          <view class="replay-info-col">
-            <text class="replay-title-text">{{ rep.title }}</text>
-            <view class="replay-meta-line">
-              <text class="replay-speaker">{{ rep.creator }}</text>
-              <text class="meta-dot">·</text>
-              <text class="replay-views">{{ rep.viewsCount }} 人已回看</text>
-            </view>
-          </view>
-        </view>
-      </view>
-
-      <!-- 4. 参会权益与常见问题指引 -->
-      <view class="live-privilege-card">
-        <view class="privilege-header">
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#10b981" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-            <circle cx="12" cy="12" r="10"></circle>
-            <line x1="12" y1="16" x2="12" y2="12"></line>
-            <line x1="12" y1="8" x2="12.01" y2="8"></line>
-          </svg>
-          <text class="privilege-title">闭门路演参会指引</text>
-        </view>
-        <view class="privilege-list">
-          <view class="privilege-item">
-            <text class="item-num">1.</text>
-            <text class="item-txt">星球星友享有全部闭门路演免费参会权益；</text>
-          </view>
-          <view class="privilege-item">
-            <text class="item-num">2.</text>
-            <text class="item-txt">点击复制会议号后，打开手机「腾讯会议」App 即可一键入会连麦；</text>
-          </view>
-          <view class="privilege-item">
-            <text class="item-num">3.</text>
-            <text class="item-txt">完整录播与 AI 纪要已同步上线 PC 网页端，支持大屏倍速复盘。</text>
-          </view>
-        </view>
-      </view>
-    </view>
-
-    <!-- ==================== 弹窗 A：课程章节课表半屏抽屉 (Outline Drawer) ==================== -->
-    <view v-if="drawerCourse" class="outline-drawer-mask" @tap="closeCourseDrawer">
-      <view class="outline-drawer-sheet" @tap.stop>
-        <!-- 顶部拖拽手柄 -->
-        <view class="drawer-drag-handle"></view>
-
-        <!-- 头部课程信息 -->
-        <view class="drawer-header-row">
-          <view class="drawer-title-col">
-            <view class="drawer-tag-row">
-              <text class="drawer-level-pill">{{ drawerCourse.level }}</text>
-              <text class="drawer-cat-text">{{ drawerCourse.categoryLabel }}</text>
-            </view>
-            <text class="drawer-course-title">{{ drawerCourse.title }}</text>
-          </view>
-          <view class="drawer-close-btn" @tap="closeCourseDrawer">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#64748b" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+    <!-- 轻量工具面板 A：已购与可看（层级高于 TabBar，不再被遮挡） -->
+    <view v-if="isUnlockedDrawerOpen" class="utility-mask" @tap="isUnlockedDrawerOpen = false">
+      <view class="utility-sheet" @tap.stop>
+        <view class="sheet-drag-bar"></view>
+        <view class="utility-head">
+          <text class="utility-title">已购与可看</text>
+          <view class="utility-close" @tap="isUnlockedDrawerOpen = false">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#64748b" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
               <line x1="18" y1="6" x2="6" y2="18"></line>
               <line x1="6" y1="6" x2="18" y2="18"></line>
             </svg>
           </view>
         </view>
 
-        <view class="drawer-subhead-banner">
-          <text class="drawer-subhead-text">共 {{ drawerCourse.lessons.length }} 节视频课 · 总时长 {{ drawerCourse.totalDuration }} · 电脑端已上线播放</text>
-        </view>
-
-        <!-- 滚动课时列表 -->
-        <scroll-view class="drawer-lessons-scroll" scroll-y="true">
-          <view 
-            v-for="ls in drawerCourse.lessons" 
-            :key="ls.id"
-            class="drawer-lesson-item"
-          >
-            <view class="lesson-num-badge">
-              <text class="num-badge-text">{{ ls.index }}</text>
+        <scroll-view class="utility-scroll" scroll-y="true">
+          <view class="unlocked-group">
+            <text class="unlocked-group-label num-tabular">体系课程 ({{ unlockedCoursesList.length }})</text>
+            <view
+              v-for="c in unlockedCoursesList"
+              :key="c.id"
+              class="unlocked-row"
+              @tap="isUnlockedDrawerOpen = false; goCourseDetail(c)"
+            >
+              <image :src="c.cover" class="unlocked-thumb" mode="aspectFill" />
+              <view class="unlocked-info">
+                <text class="unlocked-title">{{ c.title }}</text>
+                <text class="unlocked-sub num-tabular">已学 {{ getCourseCompletedCount(c) }}/{{ c.lessonsCount }} 节</text>
+              </view>
+              <text class="unlocked-go">继续 ›</text>
             </view>
+          </view>
 
-            <view class="lesson-info-col">
-              <view class="lesson-title-meta-line">
-                <text class="lesson-title-text">{{ ls.title }}</text>
+          <view class="unlocked-group">
+            <text class="unlocked-group-label num-tabular">可看回放 ({{ unlockedReplaysList.length }})</text>
+            <view
+              v-for="r in unlockedReplaysList"
+              :key="r.id"
+              class="unlocked-row"
+              @tap="isUnlockedDrawerOpen = false; goLiveDetail(r)"
+            >
+              <image :src="r.cover" class="unlocked-thumb" mode="aspectFill" />
+              <view class="unlocked-info">
+                <text class="unlocked-title">{{ r.title }}</text>
+                <text class="unlocked-sub num-tabular">{{ getReplayCornerLabel(r) }} · {{ r.recordDuration }}</text>
               </view>
-              <view class="lesson-tags-line">
-                <text class="lesson-duration-pill">{{ ls.duration }}</text>
-                <text v-if="ls.moduleTag" class="lesson-module-tag">模块: {{ ls.moduleTag }}</text>
-              </view>
-              <text class="lesson-summary-box">{{ ls.summary }}</text>
+              <text class="unlocked-go">观看 ›</text>
             </view>
           </view>
         </scroll-view>
-
-        <!-- 抽屉底部操作栏 -->
-        <view class="drawer-footer-actions">
-          <view 
-            class="drawer-btn-reserve" 
-            :class="{ 'is-reserved': isCourseReserved(drawerCourse.id) }"
-            @tap="toggleCourseReserve(drawerCourse)"
-          >
-            <text class="drawer-reserve-text">{{ isCourseReserved(drawerCourse.id) ? '✓ 已预约移动端上线提醒' : '🔔 预约移动端上线提醒' }}</text>
-          </view>
-          <view class="drawer-btn-pc" @tap="copyPcUrl">
-            <text class="drawer-pc-text">复制电脑端网址</text>
-          </view>
-        </view>
       </view>
     </view>
 
-    <!-- ==================== 专栏分组分享海报抽屉 ==================== -->
-    <ColumnShareModal />
-
-    <!-- ==================== 弹窗 B：电脑端访问指引弹窗 (PC Guidance Modal) ==================== -->
-    <view v-if="isPcGuideModalVisible" class="pc-guide-mask" @tap="isPcGuideModalVisible = false">
-      <view class="pc-guide-modal-dialog" @tap.stop>
-        <view class="modal-top-bar">
-          <text class="modal-title">电脑端大屏观看</text>
-          <view class="modal-close-icon" @tap="isPcGuideModalVisible = false">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#64748b" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-              <line x1="18" y1="6" x2="6" y2="18"></line>
-              <line x1="6" y1="6" x2="18" y2="18"></line>
+    <!-- 轻量工具面板 B：学院全局搜索（层级高于 TabBar） -->
+    <view v-if="isSearchOpen" class="utility-mask" @tap="isSearchOpen = false">
+      <view class="utility-sheet is-tall" @tap.stop>
+        <view class="sheet-drag-bar"></view>
+        <view class="search-bar-header">
+          <view class="search-input-box">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#94a3b8" stroke-width="2.2">
+              <circle cx="11" cy="11" r="8"></circle>
+              <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
             </svg>
+            <input
+              v-model="academySearchQuery"
+              class="search-field-input"
+              type="text"
+              placeholder="搜索课程、直播或专栏"
+              :focus="isSearchOpen"
+            />
+            <text v-if="academySearchQuery" class="search-clear-btn" @tap="academySearchQuery = ''">清空</text>
           </view>
+          <text class="search-cancel-btn" @tap="isSearchOpen = false">取消</text>
         </view>
 
-        <view class="modal-body-content">
-          <text class="modal-intro">
-            在电脑浏览器打开下方网址并登录同一账号，即可大屏观看：
-          </text>
-
-          <!-- 网址展示与复制 -->
-          <view class="pc-url-display-box" @tap="copyPcUrl">
-            <text class="pc-url-text">{{ pcWebUrl }}</text>
+        <scroll-view class="utility-scroll" scroll-y="true">
+          <view v-if="!academySearchQuery.trim()" class="search-empty-tip">
+            <text class="empty-hint">输入关键词检索课程、直播回放或专栏</text>
           </view>
-        </view>
 
-        <view class="modal-footer-row">
-          <view class="btn-modal-primary" @tap="copyPcUrl">
-            <text class="btn-modal-label">复制网址</text>
+          <view v-else-if="searchTotalCount === 0" class="search-empty-tip">
+            <text class="empty-hint">未找到相关内容</text>
           </view>
-        </view>
+
+          <view v-else class="search-results-wrap">
+            <view v-if="searchMatchedCourses.length" class="search-group">
+              <text class="search-group-title">体系课程</text>
+              <view
+                v-for="c in searchMatchedCourses"
+                :key="c.id"
+                class="search-result-row"
+                @tap="isSearchOpen = false; goCourseDetail(c)"
+              >
+                <text class="result-badge is-course">课程</text>
+                <text class="result-title">{{ c.title }}</text>
+              </view>
+            </view>
+
+            <view v-if="searchMatchedLives.length" class="search-group">
+              <text class="search-group-title">直播与回放</text>
+              <view
+                v-for="l in searchMatchedLives"
+                :key="l.id"
+                class="search-result-row"
+                @tap="isSearchOpen = false; goLiveDetail(l)"
+              >
+                <text class="result-badge is-live">{{ l.status === 'finished' ? '回放' : '直播' }}</text>
+                <text class="result-title">{{ l.title }}</text>
+              </view>
+            </view>
+
+            <view v-if="searchMatchedChapters.length" class="search-group">
+              <text class="search-group-title">专栏文章</text>
+              <view
+                v-for="item in searchMatchedChapters"
+                :key="item.chapter.id"
+                class="search-result-row"
+                @tap="isSearchOpen = false; handleOpenChapter(item.col.id, item.chapter.id)"
+              >
+                <text class="result-badge is-column">专栏</text>
+                <text class="result-title">{{ item.chapter.title }}</text>
+              </view>
+            </view>
+          </view>
+        </scroll-view>
       </view>
     </view>
+
+    <!-- 专栏分享与 VIP 开通弹窗 -->
+    <ColumnShareModal />
+    <VipJoinModal />
   </view>
 </template>
 
 <script setup>
 import { ref, computed } from 'vue';
-import { appState, actions } from '@/store/community.js';
-import { learningCoursesMock, learningLiveMeetingsMock } from '@/common/learningMock.js';
+import { appState, actions, isVipOrAbove, isIosPayChannel } from '@/store/community.js';
+import {
+  learningState,
+  learningActions,
+  isCourseUnlocked,
+  getCourseCompletedCount,
+  getCourseProgressPct,
+  isWithin7Days,
+  isReplayPurchased,
+  canWatchReplay,
+  isLiveReserved,
+  formatShortDuration,
+  unlockedCoursesList,
+  unlockedReplaysList,
+  unlockedTotalCount
+} from '@/store/learning.js';
 import ColumnShareModal from '@/components/ColumnShareModal.vue';
+import VipJoinModal from '@/components/VipJoinModal.vue';
 
-// 当前处于哪个子 Tab ('column' | 'course' | 'live')
-const activeTab = ref('column');
+// ---------------- 视图 Tab 切换 ----------------
+const activeLens = ref('all');
+const lensOptions = [
+  { key: 'all', label: '全部' },
+  { key: 'live', label: '直播' },
+  { key: 'course', label: '课程' },
+  { key: 'column', label: '专栏' }
+];
 
-const switchLearningTab = (tabKey) => {
-  activeTab.value = tabKey;
-  // 切换时关闭所有可能打开的下拉框
+const switchLens = (key) => {
+  if (activeLens.value === key) return;
+  activeLens.value = key;
   closePopovers();
+  uni.pageScrollTo({ scrollTop: 0, duration: 0 });
 };
 
-// ---------------- 课程与直播 Mock 数据 ----------------
-const coursesList = ref(learningCoursesMock);
-const liveSpotlight = ref(learningLiveMeetingsMock.spotlight);
-const liveUpcomingList = ref(learningLiveMeetingsMock.upcomingList);
-const liveReplayList = ref(learningLiveMeetingsMock.replayList);
-
-// 预约状态管理 (响应式集合)
-const reservedCourseIds = ref(['course-macro']);
-const reservedLiveIds = ref(['tm-live-0']);
-
-const isCourseReserved = (courseId) => {
-  return reservedCourseIds.value.includes(courseId);
-};
-
-const showComingSoon = () => {
-  uni.showToast({
-    title: '敬请期待',
-    icon: 'none'
+// ---------------- 跳转二级详情页（彻底取代抽屉） ----------------
+const goCourseDetail = (course) => {
+  if (!course) return;
+  uni.navigateTo({
+    url: `/pages/column/course-detail?id=${encodeURIComponent(course.id)}`
   });
 };
 
-const toggleCourseReserve = (course) => {
-  const idx = reservedCourseIds.value.indexOf(course.id);
-  if (idx > -1) {
-    reservedCourseIds.value.splice(idx, 1);
-    uni.showToast({
-      title: '已取消预约',
-      icon: 'none'
-    });
-  } else {
-    reservedCourseIds.value.push(course.id);
-    uni.showToast({
-      title: `预约成功！《${course.title}》移动端上线将第一时间通知您`,
-      icon: 'none'
-    });
-  }
+const goLiveDetail = (item) => {
+  if (!item) return;
+  uni.navigateTo({
+    url: `/pages/column/live-detail?id=${encodeURIComponent(item.id)}`
+  });
 };
 
-const isLiveReserved = (liveId) => {
-  return reservedLiveIds.value.includes(liveId);
+// ---------------- 直播与回放数据 ----------------
+const liveCategories = computed(() => learningState.liveCategories);
+const liveSpotlight = computed(() => learningState.liveSpotlight);
+const livePortrait = computed(() => learningState.livePortrait);
+const liveUpcomingList = computed(() => learningState.liveUpcomingList);
+const liveReplayList = computed(() => learningState.liveReplayList);
+
+const hubLiveRailItems = computed(() => {
+  return liveReplayList.value.slice(0, 6);
+});
+
+const selectedLiveCategory = ref('');
+const replayAccessFilter = ref('all');
+const accessMenuOpen = ref(false);
+const replayAccessOptions = [
+  { key: 'all', label: '全部' },
+  { key: 'free7d', label: '7天限免' },
+  { key: 'unlocked', label: '已解锁' }
+];
+
+const currentReplayAccessLabel = computed(() => {
+  const found = replayAccessOptions.find(o => o.key === replayAccessFilter.value);
+  return found ? found.label : '全部';
+});
+
+const selectReplayAccessFilter = (key) => {
+  replayAccessFilter.value = key;
+  accessMenuOpen.value = false;
 };
 
-const toggleLiveReserve = (live) => {
-  const idx = reservedLiveIds.value.indexOf(live.id);
-  if (idx > -1) {
-    reservedLiveIds.value.splice(idx, 1);
-    uni.showToast({
-      title: '已取消直播提醒',
-      icon: 'none'
-    });
-  } else {
-    reservedLiveIds.value.push(live.id);
-    uni.showToast({
-      title: '已设置开播提醒！开播前 15 分钟将向您推送通知',
-      icon: 'none'
-    });
-  }
-};
+const heroSwiperIdx = ref(0);
 
-// ---------------- 课表抽屉弹窗 ----------------
-const drawerCourse = ref(null);
-
-const openCourseDrawer = (course) => {
-  drawerCourse.value = course;
-};
-
-const closeCourseDrawer = () => {
-  drawerCourse.value = null;
-};
-
-// ---------------- 电脑端访问指引与复制 ----------------
-const isPcGuideModalVisible = ref(false);
-const pcWebUrl = ref('https://wealth.planet.com/#/learning');
-
-const openPcGuideModal = (source = '') => {
-  isPcGuideModalVisible.value = true;
-};
-
-const copyPcUrl = () => {
-  uni.setClipboardData({
-    data: pcWebUrl.value,
-    success: () => {
-      uni.showToast({
-        title: '电脑端网址已复制到剪贴板',
-        icon: 'success'
-      });
-      isPcGuideModalVisible.value = false;
+const heroLiveList = computed(() => {
+  const liveItems = [];
+  const seen = new Set();
+  [liveSpotlight.value, livePortrait.value].forEach(item => {
+    if (item && item.status === 'live' && !seen.has(item.id)) {
+      seen.add(item.id);
+      liveItems.push(item);
     }
   });
+  if (liveItems.length > 0) return liveItems;
+  if (liveUpcomingList.value.length > 0) return [liveUpcomingList.value[0]];
+  if (liveReplayList.value.length > 0) return [liveReplayList.value[0]];
+  return [];
+});
+
+const onHeroSwiperChange = (e) => {
+  heroSwiperIdx.value = e?.detail?.current ?? 0;
 };
 
-const copyMeetingCode = (rawCode) => {
-  const cleanCode = String(rawCode).replace(/\s+/g, '');
-  uni.setClipboardData({
-    data: cleanCode,
-    success: () => {
-      uni.showToast({
-        title: `会议号 ${cleanCode} 已复制，打开腾讯会议即可进入`,
-        icon: 'none'
-      });
-    }
-  });
+const getHeroCardMode = (item) => {
+  if (!item) return 'replay';
+  if (item.status === 'live') return 'live';
+  if (item.status === 'upcoming') return 'upcoming';
+  return 'replay';
 };
 
-const formatMeetingCode = (code) => {
-  const str = String(code).replace(/\s+/g, '');
-  if (str.length === 9) {
-    return `${str.slice(0, 3)} ${str.slice(3, 6)} ${str.slice(6)}`;
+const getHeroCardHud = (item) => {
+  if (!item) return '';
+  if (item.status === 'live') return '直播中';
+  if (item.status === 'upcoming') return `预告 · ${item.dateBadge} ${item.timeBadge}`;
+  const remain = Math.max(1, 7 - (item.daysSinceShelf || 1));
+  return isWithin7Days(item) ? `最新回放 · 限免剩${remain}天` : '精选回放';
+};
+
+const getReplayBadgeClass = (rep) => {
+  if (isReplayPurchased(rep)) return 'is-unlocked';
+  if (isWithin7Days(rep)) return 'is-free';
+  return 'is-paid';
+};
+
+const getReplayCornerLabel = (rep) => {
+  if (isReplayPurchased(rep)) return '已解锁';
+  if (isWithin7Days(rep)) {
+    const remain = Math.max(1, 7 - (rep.daysSinceShelf || 1));
+    return `限免剩${remain}天`;
   }
-  return str;
+  return isIosPayChannel.value ? '单场解锁' : `¥${rep.replayPrice || 49}`;
 };
 
-// ==================== 专栏原有状态与逻辑（100% 保持完全兼容） ====================
-// 展开的专栏 ID（默认展开第一专栏）
-const expandedColumnIds = ref(['col-us-stock']);
+const getReplayActionLabel = (rep) => {
+  if (canWatchReplay(rep)) return '观看回放';
+  if (isIosPayChannel.value) return '未解锁';
+  if (isWithin7Days(rep) && !isVipOrAbove.value) return '会员免费';
+  return `¥${rep.replayPrice || 49} 解锁`;
+};
 
-// 下拉弹窗与排序弹窗开关
-const isDropdownOpen = ref(false);
-const isSortMenuOpen = ref(false);
+const getReplayActionClass = (rep) => {
+  return canWatchReplay(rep) ? 'is-green' : 'is-amber';
+};
 
-// 分类筛选
+const filteredReplays = computed(() => {
+  return liveReplayList.value.filter(rep => {
+    if (selectedLiveCategory.value && rep.columnTag !== selectedLiveCategory.value) return false;
+    if (replayAccessFilter.value === 'free7d') return isWithin7Days(rep);
+    if (replayAccessFilter.value === 'unlocked') return isReplayPurchased(rep);
+    return true;
+  });
+});
+
+// ---------------- 课程数据 ----------------
+const coursesList = computed(() => learningState.courses);
+const selectedCourseCategory = ref('all');
+const courseCategoryTabs = [
+  { key: 'all', label: '全部' },
+  { key: 'foundation', label: '基础与工具' },
+  { key: 'market', label: '市场与产业' },
+  { key: 'strategy', label: '组合与风控' },
+  { key: 'purchased', label: '已购课程' }
+];
+
+const hubOrderedCourses = computed(() => {
+  return [...coursesList.value].sort((a, b) => {
+    const ua = isCourseUnlocked(a) ? 1 : 0;
+    const ub = isCourseUnlocked(b) ? 1 : 0;
+    return ub - ua;
+  });
+});
+
+const filteredCourses = computed(() => {
+  if (selectedCourseCategory.value === 'all') return coursesList.value;
+  if (selectedCourseCategory.value === 'purchased') {
+    return coursesList.value.filter(c => isCourseUnlocked(c));
+  }
+  return coursesList.value.filter(c => c.category === selectedCourseCategory.value);
+});
+
+// ---------------- 已购与全局搜索 ----------------
+const isUnlockedDrawerOpen = ref(false);
+const isSearchOpen = ref(false);
+const academySearchQuery = ref('');
+
+const openUnlockedDrawer = () => {
+  isUnlockedDrawerOpen.value = true;
+};
+
+const openSearchDrawer = () => {
+  isSearchOpen.value = true;
+};
+
+const searchMatchedCourses = computed(() => {
+  const q = academySearchQuery.value.trim().toLowerCase();
+  if (!q) return [];
+  return coursesList.value.filter(c => c.title.toLowerCase().includes(q) || c.instructor.toLowerCase().includes(q));
+});
+
+const searchMatchedLives = computed(() => {
+  const q = academySearchQuery.value.trim().toLowerCase();
+  if (!q) return [];
+  const all = [
+    ...(liveSpotlight.value ? [liveSpotlight.value] : []),
+    ...liveUpcomingList.value,
+    ...liveReplayList.value
+  ];
+  return all.filter(l => l.title.toLowerCase().includes(q) || l.creator.toLowerCase().includes(q));
+});
+
+const searchMatchedChapters = computed(() => {
+  const q = academySearchQuery.value.trim().toLowerCase();
+  if (!q) return [];
+  const matches = [];
+  (appState.columns || []).forEach(col => {
+    (col.chapters || []).forEach(chapter => {
+      if (chapter.title.toLowerCase().includes(q)) {
+        matches.push({ col, chapter });
+      }
+    });
+  });
+  return matches.slice(0, 12);
+});
+
+const searchTotalCount = computed(() => {
+  return searchMatchedCourses.value.length + searchMatchedLives.value.length + searchMatchedChapters.value.length;
+});
+
+// ---------------- 深度专栏（扁平文章信息流） ----------------
 const selectedCategoryKey = ref('all');
 const categoryOptions = [
-  { key: 'all', label: '全部专栏', count: 9 },
-  { key: 'macro', label: '宏观美股', count: 2 },
-  { key: 'tech', label: 'AI科技产业', count: 2 },
-  { key: 'asset', label: '大类资产配置', count: 2 },
-  { key: 'strategy', label: '买方交易实战', count: 3 }
+  { key: 'all', label: '全部' },
+  { key: 'macro', label: '宏观美股' },
+  { key: 'tech', label: 'AI科技产业' },
+  { key: 'asset', label: '大类资产' },
+  { key: 'strategy', label: '买方实战' }
 ];
 
-const selectedCategoryName = computed(() => {
-  const opt = categoryOptions.find(o => o.key === selectedCategoryKey.value);
-  return opt ? opt.label : '全部专栏';
-});
-
-// 排序方式 ('default' | 'updated' | 'count')
-const selectedSortKey = ref('default');
-const sortOptions = [
-  { key: 'default', label: '默认排序' },
-  { key: 'updated', label: '按更新时间' },
-  { key: 'count', label: '按章节数量' }
+const columnAvatarPool = [
+  '/static/avatar_rich.png',
+  '/static/avatar_qingxi.jpg',
+  '/static/ziran.jpg',
+  '/static/dall2.jpg',
+  '/static/dall3.jpg'
 ];
 
-const currentSortLabel = computed(() => {
-  const st = sortOptions.find(s => s.key === selectedSortKey.value);
-  return st ? st.label : '默认排序';
-});
+const subThumbPool = [
+  'https://images.unsplash.com/photo-1611974789855-9c2a0a7236a3?w=260&auto=format&fit=crop&q=80',
+  'https://images.unsplash.com/photo-1486406146926-c627a92ad1ab?w=260&auto=format&fit=crop&q=80',
+  'https://images.unsplash.com/photo-1639762681485-074b7f938ba0?w=260&auto=format&fit=crop&q=80',
+  'https://images.unsplash.com/photo-1460925895917-afdab827c52f?w=260&auto=format&fit=crop&q=80',
+  'https://images.unsplash.com/photo-1554469384-e58fac16e23a?w=260&auto=format&fit=crop&q=80',
+  'https://images.unsplash.com/photo-1526374965328-7f61d4dc18c5?w=260&auto=format&fit=crop&q=80',
+  'https://images.unsplash.com/photo-1451187580459-43490279c0fa?w=260&auto=format&fit=crop&q=80',
+  'https://images.unsplash.com/photo-1516321318423-f06f85e504b3?w=260&auto=format&fit=crop&q=80'
+];
 
-// 最近阅读的专栏与章节（关联当前选中或默认首专栏最近章节）
-const lastReadColumn = computed(() => {
-  const cols = appState.columns || [];
-  return cols.find(c => c.id === (appState.selectedColumnId || 'col-us-stock')) || cols[0] || null;
-});
-
-const lastReadArticle = computed(() => {
-  const col = lastReadColumn.value;
-  if (!col || !col.chapters) return null;
-  if (appState.selectedArticleId && appState.selectedArticleId !== 'art-mg-1') {
-    const matched = col.chapters.find(ch => ch.id === appState.selectedArticleId);
-    if (matched) return matched;
+const getColumnAvatar = (col, colIdx) => {
+  if (col && col.authorAvatar && !col.authorAvatar.includes('avatar_mark') && !col.authorAvatar.includes('avatar_john') && !col.authorAvatar.includes('avatar_jerry')) {
+    return col.authorAvatar;
   }
-  return col.chapters[3] || col.chapters[0];
-});
-
-// 过滤与排序后的专栏列表
-const displayedColumns = computed(() => {
-  let list = [...(appState.columns || [])];
-
-  // 1. 分类筛选
-  if (selectedCategoryKey.value !== 'all') {
-    list = list.filter(c => c.category === selectedCategoryKey.value);
-  }
-
-  // 2. 排序
-  if (selectedSortKey.value === 'count') {
-    list.sort((a, b) => (b.chapters ? b.chapters.length : 0) - (a.chapters ? a.chapters.length : 0));
-  }
-
-  return list;
-});
-
-const isArticleRead = (articleId) => {
-  return appState.readArticleIds.includes(articleId);
+  return columnAvatarPool[colIdx % columnAvatarPool.length];
 };
 
-// 「新」标规则：未读 且 发布时间在 7 天内
+// 交错平铺所有专栏文章（让不同主题与作者的文章自然流式穿插）
+const allColumnArticles = computed(() => {
+  const cols = appState.columns || [];
+  const maxLen = cols.reduce((m, c) => Math.max(m, (c.chapters || []).length), 0);
+  const feed = [];
+  for (let round = 0; round < maxLen; round++) {
+    cols.forEach((col, colIdx) => {
+      const chapter = col.chapters && col.chapters[round];
+      if (!chapter) return;
+      const thumb = round === 0 && col.cover
+        ? col.cover
+        : subThumbPool[(colIdx * 3 + round) % subThumbPool.length];
+      feed.push({
+        col,
+        chapter,
+        author: chapter.author || col.author,
+        avatar: getColumnAvatar(col, colIdx),
+        thumb
+      });
+    });
+  }
+  return feed;
+});
+
+const filteredFeedArticles = computed(() => {
+  if (selectedCategoryKey.value === 'all') return allColumnArticles.value;
+  return allColumnArticles.value.filter(item => item.col.category === selectedCategoryKey.value);
+});
+
+const visibleFeedArticles = computed(() => {
+  if (activeLens.value === 'all') {
+    return filteredFeedArticles.value.slice(0, 10);
+  }
+  return filteredFeedArticles.value;
+});
+
+const isArticleRead = (articleId) => appState.readArticleIds.includes(articleId);
+
 const isNewBadge = (chapter) => {
   if (isArticleRead(chapter.id) || chapter.isNew === false) return false;
   if (!chapter.createdAt) return chapter.isNew === true;
   const t = new Date(String(chapter.createdAt).replace(/-/g, '/')).getTime();
   return Date.now() - t <= 7 * 24 * 3600 * 1000;
-};
-
-const isColumnExpanded = (colId) => {
-  return expandedColumnIds.value.includes(colId);
-};
-
-const toggleColumnFold = (colId) => {
-  const idx = expandedColumnIds.value.indexOf(colId);
-  if (idx > -1) {
-    expandedColumnIds.value.splice(idx, 1);
-  } else {
-    expandedColumnIds.value.push(colId);
-  }
 };
 
 const handleOpenChapter = (colId, chapterId) => {
@@ -919,654 +1183,1345 @@ const handleOpenChapter = (colId, chapterId) => {
   });
 };
 
-const handleResumeReading = () => {
-  if (lastReadArticle.value && lastReadColumn.value) {
-    handleOpenChapter(lastReadColumn.value.id, lastReadArticle.value.id);
-  }
-};
-
-const handleShareColumn = (col) => {
-  actions.openColumnShareModal(col);
-};
-
-const selectCategory = (cat) => {
-  selectedCategoryKey.value = cat.key;
-  isDropdownOpen.value = false;
-};
-
-const selectSort = (st) => {
-  selectedSortKey.value = st.key;
-  isSortMenuOpen.value = false;
-};
-
-const closePopovers = () => {
-  isDropdownOpen.value = false;
-  isSortMenuOpen.value = false;
-};
+const closePopovers = () => {};
 
 const resetAllFilters = () => {
   selectedCategoryKey.value = 'all';
-  selectedSortKey.value = 'default';
-  closePopovers();
 };
 </script>
 
 <style lang="scss">
 page {
-  background-color: #f8fafc !important;
+  background-color: #f6f7f9 !important;
 }
 </style>
 
 <style lang="scss" scoped>
 :deep(page) {
-  background-color: #f8fafc !important;
+  background-color: #f6f7f9 !important;
 }
 
-.column-page {
+.num-tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+.academy-page {
+  --ac-bg: #f6f7f9;
+  --ac-surface: #ffffff;
+  --ac-inset: #f1f5f9;
+  --ac-inset-active: #e2e8f0;
+  --ac-hairline: rgba(15, 23, 42, 0.05);
+  --ac-ink-1: #0f172a;
+  --ac-ink-2: #475569;
+  --ac-ink-3: #64748b;
+  --ac-ink-4: #94a3b8;
+  --ac-accent: #059669;
+  --ac-accent-bright: #10b981;
+  --ac-accent-soft: #ecfdf5;
+  --ac-r-card: 8px;
+  --ac-r-media: 6px;
+  --ac-r-tag: 4px;
+
   padding-top: constant(safe-area-inset-top);
   padding-top: env(safe-area-inset-top);
-  padding-bottom: 80px;
-  background-color: #f8fafc;
+  padding-bottom: calc(env(safe-area-inset-bottom) + 84px);
+  background-color: var(--ac-bg);
   min-height: 100vh;
   box-sizing: border-box;
   -webkit-tap-highlight-color: transparent;
 }
 
-/* 1. 顶部状态栏固定遮罩 */
 .status-bar-spacer {
   position: fixed;
   top: 0;
   left: 0;
   right: 0;
   z-index: 60;
-  background: #ffffff;
+  background: rgba(255, 255, 255, 0.96);
   height: constant(safe-area-inset-top);
   height: env(safe-area-inset-top);
 }
 
-/* 2. 学习中心顶部旗舰 Tab 导航栏 (Sticky Bar) */
-.learning-top-nav-bar {
-  /* 固定 48px 高度，与下方筛选排序条的 sticky 偏移 (+48px) 精确对齐，吸顶时无缝贴合 */
-  height: 48px;
-  box-sizing: border-box;
+/* ==================== 1. 顶部吸顶导航 ==================== */
+.academy-top-header {
   position: sticky;
   top: constant(safe-area-inset-top);
   top: env(safe-area-inset-top);
   z-index: 55;
-  background: rgba(255, 255, 255, 0.96);
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
-  padding: 6px 16px 0px 18px;
+  height: 88px;
+  box-sizing: border-box;
+  background: rgba(255, 255, 255, 0.94);
+  backdrop-filter: blur(20px) saturate(160%);
+  -webkit-backdrop-filter: blur(20px) saturate(160%);
+  padding: 10px 16px 0 16px;
   display: flex;
-  align-items: flex-end;
+  flex-direction: column;
   justify-content: space-between;
-  border-bottom: 0.5px solid rgba(0, 0, 0, 0.05);
+  border-bottom: 0.5px solid rgba(15, 23, 42, 0.06);
 }
 
-.nav-tabs-track {
+.header-brand-row {
   display: flex;
   align-items: center;
-  gap: 28px;
+  justify-content: space-between;
+  height: 36px;
 }
 
-.editorial-tab-item {
+.academy-title {
+  font-size: 22px;
+  font-weight: 800;
+  color: #0f172a;
+  letter-spacing: -0.4px;
+}
+
+.header-actions-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.header-asset-btn {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  height: 32px;
+  padding: 0 12px;
+  background: var(--ac-inset);
+  border-radius: 99px;
+  color: var(--ac-ink-2);
+  transition: transform 0.14s ease, background-color 0.14s ease;
+
+  &:active {
+    transform: scale(0.96);
+    background: var(--ac-inset-active);
+  }
+}
+
+.asset-btn-label {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--ac-ink-1);
+}
+
+.asset-btn-count {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--ac-accent);
+}
+
+.header-icon-btn {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: var(--ac-inset);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform 0.14s ease, background-color 0.14s ease;
+
+  &:active {
+    transform: scale(0.94);
+    background: var(--ac-inset-active);
+  }
+}
+
+.lens-tabs-row {
+  display: flex;
+  align-items: flex-end;
+  gap: 28px;
+  height: 38px;
+}
+
+.lens-tab-item {
   position: relative;
   display: flex;
   flex-direction: column;
   align-items: center;
-  padding: 6px 0 10px 0;
-  transition: all 0.2s cubic-bezier(0.2, 0.8, 0.2, 1);
+  justify-content: flex-end;
+  height: 36px;
+  padding: 0 1px 9px;
+  box-sizing: border-box;
 
-  &:active {
-    opacity: 0.75;
+  .lens-tab-indicator {
+    position: absolute;
+    left: 50%;
+    bottom: 0;
+    width: 20px;
+    height: 2.5px;
+    border-radius: 99px;
+    background: transparent;
+    transition: background-color 0.2s ease, transform 0.2s ease;
+    transform: translateX(-50%) scaleX(0.4);
+  }
+
+  &.is-active {
+    .lens-tab-text {
+      color: var(--ac-ink-1);
+      font-weight: 700;
+    }
+
+    .lens-tab-indicator {
+      background: var(--ac-ink-1);
+      transform: translateX(-50%) scaleX(1);
+    }
   }
 }
 
-.tab-title-wrap {
+.lens-tab-label-wrap {
   position: relative;
   display: inline-flex;
   align-items: center;
 }
 
-.tab-title-text {
-  font-size: 15.5px;
+.lens-tab-text {
+  font-size: 15px;
   font-weight: 500;
-  color: #64748b;
-  line-height: 1.25;
-  transition: all 0.18s ease;
-
-  .is-active & {
-    font-size: 18px;
-    font-weight: 800;
-    color: #0f172a;
-    letter-spacing: -0.2px;
-  }
+  color: var(--ac-ink-3);
+  line-height: 1.2;
 }
 
-/* 右上角悬浮羽量微徽标 */
-.tab-floating-badge {
+.lens-live-dot {
   position: absolute;
-  top: -6px;
-  right: -24px;
-  padding: 1px 4.5px;
-  border-radius: 99px;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.06);
-
-  &.is-course {
-    background: linear-gradient(135deg, #ecfdf5 0%, #d1fae5 100%);
-    border: 0.5px solid rgba(16, 185, 129, 0.35);
-
-    .badge-txt {
-      color: #047857;
-    }
-  }
-
-  &.is-live {
-    background: linear-gradient(135deg, #fff7ed 0%, #ffedd5 100%);
-    border: 0.5px solid rgba(234, 88, 12, 0.3);
-
-    .badge-txt {
-      color: #ea580c;
-    }
-  }
+  top: 1px;
+  right: -8px;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: #ef4444;
+  animation: liveDotPulse 1.8s ease-in-out infinite;
 }
 
-.badge-txt {
-  font-size: 8.5px;
-  font-weight: 700;
-  line-height: 1;
-  display: block;
-  transform: scale(0.92);
+@keyframes liveDotPulse {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.45; transform: scale(0.82); }
 }
 
-/* 底部动效指示器胶囊条 */
-.tab-active-indicator {
-  position: absolute;
-  bottom: 0;
-  width: 18px;
-  height: 3px;
-  border-radius: 99px;
-  background: linear-gradient(90deg, #10b981 0%, #059669 100%);
-  box-shadow: 0 2px 5px rgba(16, 185, 129, 0.38);
-  animation: indicatorIn 0.22s cubic-bezier(0.2, 0.8, 0.2, 1);
+/* ==================== 2. 融合大厅区块 ==================== */
+.hub-container {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
 }
 
-@keyframes indicatorIn {
-  from {
-    opacity: 0;
-    transform: scaleX(0.4);
-  }
-  to {
-    opacity: 1;
-    transform: scaleX(1);
-  }
+.hub-block {
+  background: var(--ac-surface);
+  padding: 16px 0 18px 0;
 }
 
-/* 右侧优雅电脑端快捷入口 */
-.nav-pc-entry-chip {
-  align-self: center;
+.block-head {
   display: flex;
   align-items: center;
-  gap: 4px;
-  padding: 4px 9px;
-  background: #f8fafc;
-  border: 0.5px solid #e2e8f0;
-  border-radius: 99px;
+  justify-content: space-between;
+  padding: 0 16px;
+  margin-bottom: 12px;
+}
+
+.block-title {
+  font-size: 17px;
+  font-weight: 700;
+  color: #0f172a;
+  letter-spacing: -0.25px;
+}
+
+.block-more {
+  display: flex;
+  align-items: center;
+  gap: 2px;
   color: #64748b;
-  transition: all 0.16s ease;
+  padding: 4px 0;
 
   &:active {
-    background: #ecfdf5;
-    border-color: rgba(16, 185, 129, 0.3);
-    color: #059669;
+    opacity: 0.65;
   }
 }
 
-.pc-chip-svg {
+.block-more-txt {
+  font-size: 12.5px;
+  font-weight: 500;
+  color: #64748b;
+}
+
+.pane-head-meta {
+  font-size: 12px;
+  color: #94a3b8;
+  font-weight: 500;
+}
+
+/* ==================== 3. 演播焦点主卡（含多场并发轮播） ==================== */
+.hero-carousel-wrap {
+  &.is-hub {
+    margin: 0 16px;
+  }
+
+  &.is-tall {
+    margin-bottom: 18px;
+  }
+}
+
+.hero-swiper {
+  width: 100%;
+  height: 186px;
+  border-radius: var(--ac-r-card);
+  overflow: hidden;
+  box-shadow: 0 8px 22px -10px rgba(15, 23, 42, 0.28);
+
+  &.is-tall {
+    height: 196px;
+  }
+}
+
+.hero-dots-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  margin-top: 10px;
+}
+
+.hero-dot {
+  width: 5px;
+  height: 4px;
+  border-radius: 99px;
+  background: #cbd5e1;
+  transition: all 0.22s ease;
+
+  &.is-active {
+    width: 16px;
+    background: var(--ac-ink-1);
+  }
+}
+
+.studio-hero-card {
+  position: relative;
+  margin: 0 16px;
+  height: 186px;
+  border-radius: var(--ac-r-card);
+  overflow: hidden;
+  background: var(--ac-ink-1);
+  box-shadow: 0 8px 22px -10px rgba(15, 23, 42, 0.28);
+  transition: transform 0.16s ease;
+
+  &.is-tall {
+    margin: 0 0 20px 0;
+    height: 196px;
+  }
+
+  &.is-in-swiper {
+    margin: 0;
+    box-shadow: none;
+  }
+
+  &:active {
+    transform: scale(0.988);
+  }
+}
+
+.studio-hero-bg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0.86;
+}
+
+.studio-hero-scrim {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgba(10, 18, 34, 0.16) 0%, rgba(10, 18, 34, 0.34) 48%, rgba(10, 18, 34, 0.88) 100%);
+}
+
+.studio-hero-content {
+  position: relative;
+  z-index: 2;
+  height: 100%;
+  padding: 14px 16px;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+
+.studio-top-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.studio-status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 99px;
+  background: rgba(15, 23, 42, 0.72);
+  border: 0.5px solid rgba(255, 255, 255, 0.16);
+  backdrop-filter: blur(8px);
+
+  &.is-live {
+    background: rgba(220, 38, 38, 0.88);
+    border-color: rgba(255, 255, 255, 0.2);
+  }
+}
+
+.live-eq-bars {
+  display: flex;
+  align-items: flex-end;
+  gap: 2px;
+  height: 10px;
+}
+
+.eq-bar {
+  width: 2px;
+  background: #ffffff;
+  border-radius: 1px;
+  animation: eqBounce 0.9s ease-in-out infinite alternate;
+
+  &.b1 { height: 6px; animation-delay: 0s; }
+  &.b2 { height: 10px; animation-delay: 0.25s; }
+  &.b3 { height: 5px; animation-delay: 0.45s; }
+}
+
+@keyframes eqBounce {
+  from { transform: scaleY(0.4); }
+  to { transform: scaleY(1); }
+}
+
+.status-dot-mini {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #34d399;
+
+  &.is-upcoming { background: #fbbf24; }
+}
+
+.studio-status-txt {
+  font-size: 11px;
+  font-weight: 600;
+  color: #ffffff;
+  line-height: 1;
+}
+
+.studio-cat-tag {
+  font-size: 11px;
+  font-weight: 500;
+  color: rgba(255, 255, 255, 0.92);
+  padding: 3px 9px;
+  border-radius: 99px;
+  background: rgba(15, 23, 42, 0.42);
+  border: 0.5px solid rgba(255, 255, 255, 0.16);
+  backdrop-filter: blur(8px);
+  line-height: 1.2;
+}
+
+.studio-bottom-block {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.studio-hero-title {
+  font-size: 18px;
+  font-weight: 700;
+  color: #ffffff;
+  line-height: 1.36;
+  letter-spacing: -0.25px;
+  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.28);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.studio-hero-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.studio-speaker {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  flex: 1;
+}
+
+.speaker-avatar {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.35);
   flex-shrink: 0;
 }
 
-.pc-chip-label {
-  font-size: 11px;
-  font-weight: 600;
+.speaker-name {
+  font-size: 12px;
+  font-weight: 500;
+  color: rgba(255, 255, 255, 0.88);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.studio-cta {
+  height: 30px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: 0 13px;
+  border-radius: 99px;
+  flex-shrink: 0;
+
+  &.is-live {
+    background: #ffffff;
+    color: #0f172a;
+    box-shadow: 0 6px 16px rgba(0, 0, 0, 0.24);
+
+    .studio-cta-txt {
+      color: #0f172a;
+    }
+  }
+
+  &.is-muted {
+    background: rgba(255, 255, 255, 0.18);
+    border: 0.5px solid rgba(255, 255, 255, 0.28);
+    color: #ffffff;
+  }
+}
+
+.studio-cta-txt {
+  font-size: 12px;
+  font-weight: 700;
+  color: #ffffff;
   line-height: 1;
 }
 
-/* ==================== 视图 1：专栏 TAB 样式 ==================== */
-.tab-pane-column {
-  background-color: #ffffff;
+/* ==================== 4. 贴边横滑轨道（回放 & 课程） ==================== */
+.bleed-scroll-rail {
+  width: 100%;
+  white-space: nowrap;
 }
 
-.recent-read-section {
-  padding: 12px 14px 6px 14px;
-  background: #ffffff;
+.replay-rail {
+  margin-top: 14px;
 }
 
-.recent-card-wrapper {
+.rail-track {
+  display: inline-flex;
+  gap: 12px;
+  padding: 0 16px;
+}
+
+.replay-card-mini {
+  width: 168px;
+  flex-shrink: 0;
+  display: inline-flex;
+  flex-direction: column;
+  white-space: normal;
+  vertical-align: top;
+  transition: transform 0.14s ease;
+
+  &:active {
+    transform: scale(0.98);
+  }
+}
+
+.replay-thumb-box {
   position: relative;
-  transition: transform 0.16s cubic-bezier(0.2, 0.8, 0.2, 1);
+  width: 168px;
+  height: 95px;
+  border-radius: var(--ac-r-media);
+  overflow: hidden;
+  background: var(--ac-ink-1);
+  margin-bottom: 8px;
+}
+
+.replay-thumb-img {
+  width: 100%;
+  height: 100%;
+}
+
+.replay-thumb-scrim {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgba(15, 23, 42, 0.18) 0%, transparent 45%, rgba(15, 23, 42, 0.72) 100%);
+}
+
+.replay-corner-pill {
+  position: absolute;
+  top: 7px;
+  left: 7px;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 7px;
+  border-radius: 99px;
+  background: rgba(15, 23, 42, 0.72);
+  backdrop-filter: blur(6px);
+
+  &.is-compact {
+    top: 6px;
+    left: 6px;
+    padding: 2px 6px;
+  }
+}
+
+.corner-dot {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+
+  &.is-live { background: #ef4444; box-shadow: 0 0 6px rgba(239, 68, 68, 0.7); }
+  &.is-free { background: #34d399; }
+  &.is-unlocked { background: #cbd5e1; }
+  &.is-paid { background: #fbbf24; }
+}
+
+.corner-txt {
+  font-size: 10px;
+  font-weight: 600;
+  color: #ffffff;
+  line-height: 1;
+}
+
+.replay-dur-txt {
+  position: absolute;
+  right: 7px;
+  bottom: 6px;
+  font-size: 10.5px;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.94);
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.7);
+}
+
+.replay-mini-title {
+  font-size: 13px;
+  font-weight: 600;
+  color: #0f172a;
+  line-height: 1.38;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  margin-bottom: 4px;
+}
+
+.replay-mini-foot {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.replay-mini-author,
+.replay-mini-views {
+  font-size: 11px;
+  color: #64748b;
+}
+
+.meta-sep {
+  font-size: 11px;
+  color: #cbd5e1;
+}
+
+/* 体系课程横滑卡 */
+.course-rail-card {
+  width: 236px;
+  flex-shrink: 0;
+  background: var(--ac-surface);
+  border-radius: var(--ac-r-card);
+  border: 0.5px solid var(--ac-hairline);
+  box-shadow: 0 2px 10px -4px rgba(15, 23, 42, 0.06);
+  overflow: hidden;
+  display: inline-flex;
+  flex-direction: column;
+  white-space: normal;
+  vertical-align: top;
+  transition: transform 0.14s ease;
 
   &:active {
     transform: scale(0.985);
   }
 }
 
-.recent-paper-card {
+.course-rail-cover-wrap {
   position: relative;
-  z-index: 2;
-  background:
-    radial-gradient(110% 130% at 95% 20%, rgba(16, 185, 129, 0.06) 0%, rgba(16, 185, 129, 0.015) 48%, transparent 78%),
-    linear-gradient(135deg, #f6fcfa 0%, #fbfefd 48%, #ffffff 100%);
-  border-radius: 14px;
-  border: 0.5px solid rgba(16, 185, 129, 0.16);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.98),
-    0 6px 18px -8px rgba(15, 23, 42, 0.05),
-    0 2px 5px -1px rgba(15, 23, 42, 0.025);
-  padding: 16px 16px 15px 17px;
+  width: 100%;
+  height: 124px;
+  background: var(--ac-ink-1);
+}
+
+.course-rail-cover {
+  width: 100%;
+  height: 100%;
+}
+
+.course-rail-scrim {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgba(15, 23, 42, 0.16) 0%, transparent 45%, rgba(15, 23, 42, 0.74) 100%);
+}
+
+.course-level-tag {
+  position: absolute;
+  top: 9px;
+  left: 9px;
+  padding: 3px 7px;
+  border-radius: var(--ac-r-tag);
+  background: rgba(15, 23, 42, 0.72);
+  backdrop-filter: blur(6px);
+}
+
+.course-level-txt {
+  font-size: 10px;
+  font-weight: 600;
+  color: #ffffff;
+  line-height: 1;
+}
+
+.course-rail-meta {
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  bottom: 8px;
+  font-size: 11px;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.94);
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.65);
+}
+
+.course-rail-body {
+  padding: 11px 12px 12px 12px;
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+}
+
+.course-rail-title {
+  font-size: 15px;
+  font-weight: 700;
+  color: #0f172a;
+  line-height: 1.35;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  margin-bottom: 5px;
+}
+
+.course-rail-author-row {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin-bottom: 11px;
+}
+
+.author-tiny-avatar {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.course-rail-author {
+  font-size: 11.5px;
+  color: #64748b;
+}
+
+.course-rail-progress {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.progress-track {
+  height: 4px;
+  background: var(--ac-inset-active);
+  border-radius: 99px;
   overflow: hidden;
 
-  &::before {
-    content: '';
-    position: absolute;
-    left: 0;
-    top: 14px;
-    bottom: 14px;
-    width: 3px;
-    border-radius: 0 3px 3px 0;
-    background: linear-gradient(180deg, #22c58b 0%, #34d399 100%);
+  &.is-inline {
+    width: 64px;
   }
 }
 
-.recent-hero-illust {
-  position: absolute;
-  right: -4px;
-  top: 50%;
-  transform: translateY(-50%);
-  pointer-events: none;
-  z-index: 0;
-  opacity: 0.72;
+.progress-fill {
+  height: 100%;
+  background: linear-gradient(90deg, #10b981 0%, #059669 100%);
+  border-radius: 99px;
 }
 
-.recent-paper-underlay {
-  position: relative;
-  z-index: 1;
-  height: 5px;
-  margin: 0 12px;
-  background: linear-gradient(90deg, #f3fbf7 0%, #f8fafc 100%);
-  border: 0.5px solid rgba(16, 185, 129, 0.11);
-  border-top: none;
-  border-radius: 0 0 10px 10px;
-}
-
-.recent-content-col {
-  position: relative;
-  z-index: 1;
-  display: flex;
-  flex-direction: column;
-  padding-right: 92px;
-}
-
-.recent-eyebrow-row {
+.progress-info-row {
   display: flex;
   align-items: center;
-  gap: 7px;
-  margin-bottom: 10px;
-  min-width: 0;
+  justify-content: space-between;
 }
 
-.recent-badge-tag {
-  display: inline-flex;
-  align-items: center;
-  gap: 3.5px;
-  padding: 2px 7px;
-  background: rgba(16, 185, 129, 0.12);
-  border: 0.5px solid rgba(16, 185, 129, 0.24);
-  border-radius: 5px;
-  flex-shrink: 0;
+.progress-txt {
+  font-size: 11px;
+  color: #475569;
+  font-weight: 500;
 }
 
-.recent-bookmark-svg {
-  flex-shrink: 0;
+.progress-go {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #059669;
 }
 
-.kicker-text {
+.course-rail-price-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  padding-top: 2px;
+}
+
+.price-inline {
+  display: flex;
+  align-items: baseline;
+  gap: 2px;
+}
+
+.price-sym {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #b45309;
+}
+
+.price-num {
+  font-size: 16px;
+  font-weight: 800;
+  color: #b45309;
+}
+
+.price-old {
+  font-size: 11px;
+  color: #94a3b8;
+  text-decoration: line-through;
+  margin-left: 3px;
+}
+
+.students-count {
+  font-size: 11px;
+  color: #94a3b8;
+}
+
+.ios-lock-txt {
   font-size: 11px;
   font-weight: 600;
-  color: #047857;
-  line-height: 1.2;
+  color: #94a3b8;
 }
 
-.recent-col-title {
-  margin-left: -3px;
-  font-size: 12px;
+/* ==================== 5. 直播与课程专场（修复标签换行 + 精致卡片） ==================== */
+.lens-pane {
+  padding: 14px 16px 24px 16px;
+}
+
+.pane-section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 10px;
+
+  &.is-spaced {
+    margin-top: 20px;
+  }
+}
+
+.schedule-grouped-card {
+  background: var(--ac-surface);
+  border-radius: var(--ac-r-card);
+  border: 0.5px solid var(--ac-hairline);
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.025);
+  overflow: hidden;
+}
+
+.schedule-row {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 13px 14px;
+  border-bottom: 0.5px solid var(--ac-hairline);
+  transition: background-color 0.14s ease;
+
+  &.is-last {
+    border-bottom: none;
+  }
+
+  &:active {
+    background: var(--ac-inset);
+  }
+}
+
+.schedule-topic {
+  font-size: 14.5px;
   font-weight: 600;
-  color: #475569;
+  color: var(--ac-ink-1);
+  line-height: 1.38;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
-.recent-main-row {
-  margin-bottom: 13px;
-}
-
-.recent-headline-hero {
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  font-size: 16px;
-  font-weight: 800;
-  color: #0f172a;
-  line-height: 1.42;
-  letter-spacing: -0.25px;
-}
-
-.recent-footer-row {
-  display: flex;
-  align-items: center;
-}
-
-.recent-cta-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 3px;
-  padding: 5.5px 12px 5.5px 13px;
-  background: linear-gradient(135deg, #16c486 0%, #10b981 100%);
-  border-radius: 99px;
-  box-shadow: 0 3px 10px -2px rgba(16, 185, 129, 0.28);
-}
-
-.recent-cta-label {
-  font-size: 11.5px;
-  font-weight: 600;
-  color: #ffffff;
-  line-height: 1.1;
-}
-
-/* 筛选与排序 Sticky Bar */
-.controls-sticky-bar {
-  position: sticky;
-  top: calc(constant(safe-area-inset-top) + 48px);
-  top: calc(env(safe-area-inset-top) + 48px);
-  z-index: 50;
-  background-color: #ffffff;
-  border-bottom: 0.5px solid rgba(0, 0, 0, 0.05);
-}
-
-.controls-inner-row {
-  padding: 9px 14px;
+.schedule-bottom-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
+  gap: 10px;
 }
 
-.dropdown-trigger-btn {
+.schedule-meta-left {
+  flex: 1;
+  min-width: 0;
   display: flex;
   align-items: center;
-  gap: 4px;
-  padding: 5px 9px;
-  background: #f6f6f6;
-  border-radius: 8px !important;
+  gap: 6px;
+  overflow: hidden;
 }
 
-.dropdown-label {
+.schedule-time-pill {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--ac-accent);
+  background: var(--ac-accent-soft);
+  padding: 2px 7px;
+  border-radius: var(--ac-r-tag);
+  line-height: 1.35;
+  flex-shrink: 0;
+}
+
+.schedule-avatar {
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.schedule-speaker {
+  font-size: 11.5px;
+  color: #475569;
+  white-space: nowrap;
+}
+
+.schedule-cnt {
+  font-size: 11px;
+  color: #94a3b8;
+  white-space: nowrap;
+}
+
+.schedule-action-pill {
+  height: 26px;
+  padding: 0 12px;
+  border-radius: 99px;
+  background: #0f172a;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  transition: transform 0.14s ease;
+
+  &:active {
+    transform: scale(0.95);
+  }
+
+  &.is-reserved {
+    background: #ecfdf5;
+    border: 0.5px solid rgba(16, 185, 129, 0.35);
+
+    .schedule-action-txt {
+      color: #059669;
+    }
+  }
+}
+
+.schedule-action-txt {
+  font-size: 11.5px;
+  font-weight: 600;
+  line-height: 1;
+  color: #ffffff;
+}
+
+.access-dropdown-wrap {
+  position: relative;
+  z-index: 46;
+}
+
+.dropdown-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 45;
+  background: transparent;
+}
+
+.access-switch-btn {
+  position: relative;
+  z-index: 48;
+  height: 28px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 0 11px;
+  background: var(--ac-surface);
+  border: 0.5px solid var(--ac-hairline);
+  border-radius: 99px;
+  color: var(--ac-ink-2);
+  transition: border-color 0.15s ease;
+
+  &.is-open {
+    border-color: rgba(15, 23, 42, 0.22);
+  }
+}
+
+.access-switch-txt {
   font-size: 12px;
   font-weight: 600;
-  color: #334155;
+  line-height: 1;
+  color: var(--ac-ink-2);
 }
 
-.dropdown-caret {
-  transition: transform 0.2s ease;
-  &.is-flipped {
+.access-chevron {
+  transition: transform 0.18s ease;
+  &.is-open {
     transform: rotate(180deg);
   }
 }
 
-.sort-trigger-btn {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  padding: 5px 6px;
-  border-radius: 8px !important;
-  flex-shrink: 0;
-}
-
-.sort-label {
-  font-size: 12px;
-  color: #64748b;
-}
-
-.dropdown-popover-menu,
-.sort-popover-menu {
+.access-dropdown-menu {
   position: absolute;
-  top: 100%;
-  left: 14px;
-  z-index: 70;
-  background: #ffffff;
-  border-radius: 8px !important;
-  border: 0.5px solid rgba(0, 0, 0, 0.08);
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.08) !important;
-  min-width: 170px;
-  padding: 4px 0;
+  top: calc(100% + 6px);
+  right: 0;
+  min-width: 118px;
+  background: var(--ac-surface);
+  border: 0.5px solid var(--ac-hairline);
+  border-radius: var(--ac-r-media);
+  padding: 4px;
+  box-shadow: 0 10px 26px rgba(15, 23, 42, 0.11);
+  z-index: 50;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
 }
 
-.sort-popover-menu {
-  left: auto;
-  right: 14px;
-  min-width: 130px;
-}
-
-.dropdown-option-item,
-.sort-option-item {
+.access-dropdown-item {
+  height: 34px;
+  padding: 0 10px;
+  border-radius: 5px;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 10px 14px;
-  border-bottom: 0.5px solid #f8fafc;
+  gap: 8px;
 
-  &:last-child {
-    border-bottom: none;
+  &:active {
+    background: var(--ac-inset);
   }
 
-  &.is-selected {
-    background: #f0fdf4;
-    .cat-option-name,
-    .sort-option-name {
-      color: #10b981;
+  &.is-active {
+    background: var(--ac-accent-soft);
+    .access-dropdown-txt {
+      color: var(--ac-accent);
+      font-weight: 700;
+    }
+  }
+}
+
+.access-dropdown-txt {
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--ac-ink-2);
+  white-space: nowrap;
+}
+
+/* 横向单行不换行筛选胶囊（彻底修复两行折断问题） */
+.chips-scroll-bar {
+  width: calc(100% + 32px);
+  margin: 0 -16px 12px -16px;
+  white-space: nowrap;
+}
+
+.chips-track {
+  display: inline-flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 8px;
+  padding: 0 16px;
+}
+
+.chip-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  white-space: nowrap;
+  height: 30px;
+  padding: 0 13px;
+  border-radius: 99px;
+  background: var(--ac-surface);
+  border: 0.5px solid var(--ac-hairline);
+  transition: all 0.15s ease;
+
+  &.is-active {
+    background: var(--ac-ink-1);
+    border-color: var(--ac-ink-1);
+
+    .chip-pill-txt {
+      color: #ffffff;
       font-weight: 600;
     }
   }
 }
 
-.cat-option-name,
-.sort-option-name {
-  font-size: 13px;
-  color: #1e293b;
+.chip-pill-txt {
+  font-size: 12.5px;
+  font-weight: 500;
+  color: #475569;
+  white-space: nowrap;
+  line-height: 1;
 }
 
-.cat-option-count {
-  font-size: 12px;
-  color: #94a3b8;
-  margin-left: auto;
-  margin-right: 8px;
+/* 往期回放分组卡 */
+.replay-list-card {
+  background: var(--ac-surface);
+  border-radius: var(--ac-r-card);
+  border: 0.5px solid var(--ac-hairline);
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.025);
+  overflow: hidden;
 }
 
-.backdrop-mask {
-  position: fixed;
-  top: 0;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  z-index: 45;
-  background: rgba(0, 0, 0, 0.15);
+.replay-list-row {
+  display: flex;
+  gap: 12px;
+  padding: 13px 14px;
+  border-bottom: 0.5px solid var(--ac-hairline);
+  transition: background-color 0.14s ease;
+
+  &.is-last {
+    border-bottom: none;
+  }
+
+  &:active {
+    background: var(--ac-inset);
+  }
 }
 
-.column-tree-container {
-  padding: 6px 0 20px 0;
-  background-color: #ffffff;
+.replay-list-thumb {
+  position: relative;
+  width: 132px;
+  height: 78px;
+  border-radius: var(--ac-r-media);
+  overflow: hidden;
+  background: var(--ac-ink-1);
+  flex-shrink: 0;
 }
 
-.column-accordion-group {
-  background-color: #ffffff;
-  border-bottom: 0.5px solid #f1f5f9;
+.replay-list-info {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
 }
 
-.column-group-header {
-  padding: 14px 16px;
+.replay-list-title {
+  font-size: 14px;
+  font-weight: 600;
+  color: #0f172a;
+  line-height: 1.35;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.replay-list-meta {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.replay-list-author,
+.replay-list-date {
+  font-size: 11px;
+  color: #64748b;
+}
+
+.replay-list-foot {
   display: flex;
   align-items: center;
   justify-content: space-between;
 }
 
-.header-left-info {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  flex: 1;
-  min-width: 0;
+.replay-list-cat {
+  font-size: 11px;
+  color: var(--ac-ink-3);
+  background: var(--ac-inset);
+  padding: 2px 7px;
+  border-radius: var(--ac-r-tag);
 }
 
-.col-stack-svg {
+.replay-list-link {
+  font-size: 12px;
+  font-weight: 600;
+
+  &.is-green { color: var(--ac-accent); }
+  &.is-amber { color: #b45309; }
+}
+
+/* 课程书架卡片列表（高密度、去原型灰框） */
+.course-shelf-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.course-shelf-card {
+  background: var(--ac-surface);
+  border-radius: var(--ac-r-card);
+  border: 0.5px solid var(--ac-hairline);
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.025);
+  padding: 12px;
+  display: flex;
+  gap: 12px;
+  transition: transform 0.14s ease, background-color 0.14s ease;
+
+  &:active {
+    transform: scale(0.99);
+    background: var(--ac-inset);
+  }
+}
+
+.shelf-cover-wrap {
+  position: relative;
+  width: 112px;
+  height: 132px;
+  border-radius: var(--ac-r-media);
+  overflow: hidden;
+  background: var(--ac-ink-1);
   flex-shrink: 0;
 }
 
-.column-title-text {
-  font-size: 15px;
+.shelf-cover-img {
+  width: 100%;
+  height: 100%;
+}
+
+.shelf-cover-scrim {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgba(15, 23, 42, 0.22) 0%, transparent 45%, rgba(15, 23, 42, 0.76) 100%);
+}
+
+.shelf-level-txt {
+  position: absolute;
+  top: 7px;
+  left: 7px;
+  padding: 2px 6px;
+  border-radius: var(--ac-r-tag);
+  background: rgba(15, 23, 42, 0.72);
+  font-size: 10px;
+  font-weight: 600;
+  color: #ffffff;
+}
+
+.shelf-count-txt {
+  position: absolute;
+  left: 8px;
+  bottom: 7px;
+  font-size: 11px;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.94);
+}
+
+.shelf-info-col {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+
+.shelf-top-part {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.shelf-title {
+  font-size: 15.5px;
   font-weight: 700;
-  color: #1e293b;
+  color: #0f172a;
+  line-height: 1.32;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
-.col-status-indicator {
-  display: flex;
-  align-items: center;
-  flex-shrink: 0;
-}
-
-.col-count-text {
-  font-size: 14px;
+.shelf-desc {
+  font-size: 12px;
   color: #64748b;
-  flex-shrink: 0;
+  line-height: 1.48;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
 }
 
-.header-right-actions {
+.shelf-bottom-part {
   display: flex;
-  align-items: center;
+  flex-direction: column;
   gap: 8px;
-  flex-shrink: 0;
 }
 
-.col-share-pill {
+.shelf-author-row {
   display: flex;
   align-items: center;
-  justify-content: center;
-  height: 18px;
-  padding: 0 8px;
-  box-sizing: border-box;
-  background: #ecfdf5;
-  border-radius: 4px;
-  border: 0.5px solid rgba(16, 185, 129, 0.3);
+  gap: 5px;
 }
 
-.col-share-label {
+.shelf-author-txt,
+.shelf-dur-txt {
+  font-size: 11.5px;
+  color: #64748b;
+}
+
+.shelf-footer-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.shelf-progress-wrap {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.shelf-prog-txt {
   font-size: 11px;
-  line-height: 1;
-  font-weight: 500;
-  color: #10b981;
+  font-weight: 600;
+  color: #059669;
 }
 
-.col-caret-icon {
-  display: flex;
+.shelf-enter-btn {
+  height: 26px;
+  padding: 0 11px;
+  border-radius: 99px;
+  background: var(--ac-accent-soft);
+  display: inline-flex;
   align-items: center;
   justify-content: center;
-  transition: transform 0.2s ease;
-  &.is-expanded {
-    transform: rotate(180deg);
-  }
 }
 
-.column-chapters-list {
-  background-color: #ffffff;
-}
-
-.chapter-row-item {
-  display: flex;
-  align-items: center;
-  padding: 12px 16px 12px 28px;
-  border-bottom: 0.5px solid #f1f5f9;
-  transition: background-color 0.15s ease;
-
-  &:active {
-    background-color: #f6f6f6;
-  }
-
-  &.is-last {
-    border-bottom: none;
-  }
-}
-
-.chapter-bullet-box {
-  width: 14px;
-  display: flex;
-  align-items: center;
-  flex-shrink: 0;
-}
-
-.bullet-dot {
-  width: 4px;
-  height: 4px;
-  border-radius: 50%;
-  background: #94a3b8;
-
-  &.is-read-bullet {
-    background: #cbd5e1;
-  }
-}
-
-.chapter-title-col {
-  flex: 1;
-  min-width: 0;
-  padding-right: 8px;
-}
-
-.chapter-title-text {
-  font-size: 13.5px;
-  line-height: 1.45;
-
-  &.is-unread {
-    color: #1e293b;
-    font-weight: 500;
-  }
-
-  &.is-read {
-    color: #94a3b8;
-    font-weight: 400;
-  }
-}
-
-.badge-new-box {
-  flex-shrink: 0;
-  padding: 1px 5px;
-  background: #fff7ed;
-  border: 0.5px solid #fed7aa;
-  border-radius: 3px;
-}
-
-.badge-new-text {
-  font-size: 10px;
-  font-weight: 600;
-  color: #ea580c;
+.shelf-enter-txt {
+  font-size: 11.5px;
+  font-weight: 700;
   line-height: 1;
+  color: var(--ac-accent);
 }
 
-.empty-state-card {
-  padding: 40px 20px;
+.empty-state-box {
+  padding: 44px 20px;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -1575,1256 +2530,425 @@ page {
 
 .empty-hint {
   font-size: 13px;
-  color: #94a3b8;
+  color: var(--ac-ink-4);
 }
 
-.btn-reset-filters {
-  font-size: 12px;
-  color: #10b981;
-  background: #ecfdf5;
-  border: 0.5px solid rgba(16, 185, 129, 0.3);
-  border-radius: 8px !important;
-  padding: 4px 14px;
-}
-
-/* ==================== 视图 2：课程 TAB 样式 ==================== */
-.tab-pane-course {
-  padding: 12px 14px 24px 14px;
-  background-color: #f8fafc;
-}
-
-/* 预热横幅 */
-.teaser-notice-card {
-  background: linear-gradient(135deg, #ecfdf5 0%, #f0fdf4 100%);
-  border: 0.5px solid rgba(16, 185, 129, 0.25);
-  border-radius: 12px;
-  padding: 12px 14px;
-  display: flex;
+.btn-reset-chip {
+  height: 32px;
+  padding: 0 16px;
+  background: var(--ac-accent-soft);
+  border-radius: 99px;
+  display: inline-flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  margin-bottom: 14px;
-  box-shadow: 0 2px 8px rgba(16, 185, 129, 0.05);
+  justify-content: center;
+}
 
-  &:active {
-    opacity: 0.9;
+.btn-reset-txt {
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1;
+  color: var(--ac-accent);
+}
+
+/* ==================== 6. 深度专栏区（扁平文章信息流） ==================== */
+.wx-column-section {
+  padding: 10px 16px 24px 16px;
+  background: var(--ac-bg);
+
+  &.is-standalone {
+    padding-top: 14px;
   }
 }
 
-.teaser-notice-left {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  flex: 1;
-  min-width: 0;
-}
-
-.teaser-icon-glow {
-  width: 32px;
-  height: 32px;
-  border-radius: 8px;
-  background: #ffffff;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-  box-shadow: 0 2px 6px rgba(16, 185, 129, 0.12);
-}
-
-.teaser-notice-texts {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 0;
-}
-
-.notice-title {
-  font-size: 13px;
-  font-weight: 700;
-  color: #065f46;
-  line-height: 1.25;
-}
-
-.notice-desc {
-  font-size: 11px;
-  color: #047857;
-  line-height: 1.3;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.teaser-notice-action {
-  display: flex;
-  align-items: center;
-  gap: 2px;
-  flex-shrink: 0;
-}
-
-.teaser-go-pc {
-  font-size: 11.5px;
-  font-weight: 600;
-  color: #059669;
-}
-
-/* 课程卡片 */
-.course-cards-container {
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-}
-
-.course-card-item {
-  background: #ffffff;
-  border-radius: 14px;
-  overflow: hidden;
-  border: 0.5px solid rgba(0, 0, 0, 0.06);
-  box-shadow: 0 3px 12px -3px rgba(15, 23, 42, 0.06);
-}
-
-.course-cover-wrap {
-  position: relative;
-  width: 100%;
-  height: 160px;
-  background: #e2e8f0;
-  overflow: hidden;
-}
-
-.course-cover-img {
-  width: 100%;
-  height: 100%;
-}
-
-.course-cover-scrim {
-  position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  background: linear-gradient(180deg, rgba(0, 0, 0, 0.15) 0%, transparent 40%, rgba(0, 0, 0, 0.72) 100%);
-}
-
-.course-level-badge {
-  position: absolute;
-  top: 10px;
-  left: 10px;
-  padding: 3px 8px;
-  border-radius: 5px;
-  background: rgba(15, 23, 42, 0.78);
-  backdrop-filter: blur(4px);
-}
-
-.level-badge-text {
-  font-size: 10.5px;
-  font-weight: 600;
-  color: #ffffff;
-  line-height: 1;
-}
-
-.course-cover-meta-hud {
-  position: absolute;
-  left: 12px;
-  bottom: 10px;
-  right: 12px;
-}
-
-.hud-text {
-  font-size: 11.5px;
-  font-weight: 600;
-  color: #ffffff;
-  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.8);
-}
-
-.course-info-body {
-  padding: 14px;
-  display: flex;
-  flex-direction: column;
-}
-
-.course-title-row {
-  margin-bottom: 6px;
-}
-
-.course-title-text {
-  font-size: 16px;
-  font-weight: 700;
-  color: #0f172a;
-  line-height: 1.35;
-}
-
-.course-desc-text {
-  font-size: 12.5px;
-  color: #64748b;
-  line-height: 1.5;
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  margin-bottom: 10px;
-}
-
-.course-modules-row {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  margin-bottom: 12px;
-}
-
-.course-mod-pill {
-  padding: 2.5px 7px;
-  background: #f1f5f9;
-  border-radius: 4px;
-}
-
-.mod-pill-text {
-  font-size: 11px;
-  color: #475569;
-  font-weight: 500;
-}
-
-.course-card-footer {
+.wx-section-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding-top: 10px;
-  border-top: 0.5px solid #f1f5f9;
-  gap: 8px;
+  margin-bottom: 12px;
 }
 
-.course-meta-stats {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  min-width: 0;
-  flex: 1;
-}
-
-.meta-instructor,
-.meta-students {
-  font-size: 11.5px;
-  color: #64748b;
+.wx-chips-scroll {
+  width: calc(100% + 32px);
+  margin: 0 -16px 12px -16px;
   white-space: nowrap;
 }
 
-.meta-dot {
+.wx-chips-track {
+  display: inline-flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 8px;
+  padding: 0 16px;
+}
+
+.wx-article-feed {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.wx-article-card {
+  background: var(--ac-surface);
+  border-radius: var(--ac-r-card);
+  border: 0.5px solid var(--ac-hairline);
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.025);
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  transition: transform 0.14s ease, background-color 0.14s ease;
+
+  &:active {
+    transform: scale(0.99);
+    background: var(--ac-inset);
+  }
+}
+
+.wx-art-source-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.wx-art-avatar {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  background: #e2e8f0;
+}
+
+.wx-art-author {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: #475569;
+  flex-shrink: 0;
+
+  &.is-read {
+    color: #94a3b8;
+    font-weight: 500;
+  }
+}
+
+.wx-art-dot {
   font-size: 11px;
   color: #cbd5e1;
-}
-
-.course-actions-row {
-  display: flex;
-  align-items: center;
-  gap: 6px;
   flex-shrink: 0;
 }
 
-.btn-course-outline {
-  padding: 6px 10px;
-  background: #f8fafc;
-  border: 0.5px solid #cbd5e1;
-  border-radius: 8px;
-
-  &:active {
-    background: #f1f5f9;
-  }
-}
-
-.btn-outline-text {
+.wx-art-col {
   font-size: 11.5px;
-  font-weight: 600;
-  color: #334155;
-  line-height: 1;
-}
-
-.btn-course-reserve {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  padding: 6px 12px;
-  background: linear-gradient(135deg, #10b981 0%, #059669 100%);
-  border-radius: 8px;
-  box-shadow: 0 2px 6px rgba(16, 185, 129, 0.25);
-
-  &.is-reserved {
-    background: #ecfdf5;
-    border: 0.5px solid rgba(16, 185, 129, 0.4);
-    box-shadow: none;
-
-    .btn-reserve-text {
-      color: #059669;
-      font-weight: 600;
-    }
-  }
-
-  &:active {
-    opacity: 0.88;
-  }
-}
-
-.btn-reserve-text {
-  font-size: 11.5px;
-  font-weight: 600;
-  color: #ffffff;
-  line-height: 1;
-}
-
-/* 电脑端指引卡片 */
-.pc-guidance-card {
-  margin-top: 16px;
-  background: #ffffff;
-  border-radius: 12px;
-  border: 0.5px solid #e2e8f0;
-  padding: 13px 14px;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-}
-
-.pc-guide-left {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  flex: 1;
-  min-width: 0;
-}
-
-.pc-monitor-icon-box {
-  width: 36px;
-  height: 36px;
-  border-radius: 8px;
-  background: #f0fdf4;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-}
-
-.pc-guide-texts {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 0;
-}
-
-.pc-guide-head {
-  font-size: 13px;
-  font-weight: 700;
-  color: #1e293b;
-}
-
-.pc-guide-sub {
-  font-size: 11px;
   color: #64748b;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-}
+  min-width: 0;
 
-.btn-pc-copy-link {
-  padding: 5px 10px;
-  background: #ecfdf5;
-  border: 0.5px solid rgba(16, 185, 129, 0.3);
-  border-radius: 6px;
-  flex-shrink: 0;
-
-  &:active {
-    background: #d1fae5;
+  &.is-read {
+    color: #94a3b8;
   }
 }
 
-.pc-copy-label {
-  font-size: 11px;
-  font-weight: 600;
-  color: #059669;
-}
-
-/* ==================== 视图 3：直播 TAB 样式 ==================== */
-.tab-pane-live {
-  padding: 12px 14px 24px 14px;
-  background-color: #f8fafc;
-}
-
-.live-spotlight-card {
-  background: #ffffff;
-  border-radius: 14px;
-  overflow: hidden;
-  border: 0.5px solid rgba(0, 0, 0, 0.06);
-  box-shadow: 0 4px 16px -4px rgba(15, 23, 42, 0.08);
-  margin-bottom: 20px;
-}
-
-.spotlight-media-box {
-  position: relative;
-  width: 100%;
-  height: 160px;
-  background: #0f172a;
-}
-
-.spotlight-cover-img {
-  width: 100%;
-  height: 100%;
-}
-
-.spotlight-scrim {
-  position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  background: linear-gradient(180deg, rgba(0, 0, 0, 0.2) 0%, transparent 40%, rgba(0, 0, 0, 0.78) 100%);
-}
-
-.spotlight-live-hud {
-  position: absolute;
-  top: 10px;
-  left: 10px;
-  display: flex;
-  align-items: center;
-  gap: 5px;
-  padding: 3.5px 8px;
-  background: rgba(15, 23, 42, 0.85);
-  backdrop-filter: blur(4px);
-  border-radius: 99px;
-  border: 0.5px solid rgba(255, 255, 255, 0.15);
-}
-
-.live-dot-pulse {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: #34d399;
-  box-shadow: 0 0 8px #34d399;
-}
-
-.live-hud-text {
-  font-size: 10.5px;
-  font-weight: 600;
-  color: #ffffff;
-  line-height: 1;
-}
-
-.spotlight-time-bar {
-  position: absolute;
-  left: 12px;
-  bottom: 10px;
-  display: flex;
-  align-items: center;
-  gap: 5px;
-}
-
-.time-text {
-  font-size: 12px;
-  font-weight: 600;
-  color: #ffffff;
-  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.8);
-}
-
-.spotlight-body {
-  padding: 14px;
-}
-
-.spotlight-category-chip {
+.wx-art-new {
   display: inline-block;
-  padding: 2px 7px;
-  background: #ecfdf5;
-  border-radius: 4px;
-  margin-bottom: 8px;
-}
-
-.category-chip-text {
-  font-size: 11px;
-  color: #059669;
-  font-weight: 600;
-}
-
-.spotlight-title-text {
-  font-size: 16.5px;
-  font-weight: 700;
-  color: #0f172a;
-  line-height: 1.4;
-  margin-bottom: 6px;
-  display: block;
-}
-
-.spotlight-summary-text {
-  font-size: 12.5px;
-  color: #64748b;
-  line-height: 1.5;
-  margin-bottom: 12px;
-  display: block;
-}
-
-.spotlight-speaker-row {
-  display: flex;
-  align-items: center;
-  gap: 9px;
-  padding-bottom: 12px;
-  border-bottom: 0.5px solid #f1f5f9;
-  margin-bottom: 12px;
-}
-
-.speaker-avatar-img {
-  width: 36px;
-  height: 36px;
-  border-radius: 50%;
-  flex-shrink: 0;
-  border: 1px solid #e2e8f0;
-}
-
-.speaker-meta-col {
-  display: flex;
-  flex-direction: column;
-  gap: 1px;
-}
-
-.speaker-name-text {
-  font-size: 13px;
-  font-weight: 700;
-  color: #1e293b;
-}
-
-.speaker-title-text {
-  font-size: 11px;
-  color: #64748b;
-}
-
-.meeting-ticket-action-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-}
-
-.meeting-code-pill {
-  display: flex;
-  align-items: center;
-  gap: 5px;
-  padding: 7px 11px;
-  background: #f8fafc;
-  border: 0.5px solid #cbd5e1;
-  border-radius: 8px;
-  flex: 1;
-
-  &:active {
-    background: #f1f5f9;
-  }
-}
-
-.code-label {
-  font-size: 11.5px;
-  color: #64748b;
-}
-
-.code-val {
-  font-size: 13px;
-  font-weight: 700;
-  color: #0f172a;
-  letter-spacing: 0.5px;
-}
-
-.btn-live-reserve {
-  padding: 8px 14px;
-  background: linear-gradient(135deg, #10b981 0%, #059669 100%);
-  border-radius: 8px;
-  box-shadow: 0 2px 6px rgba(16, 185, 129, 0.25);
-  flex-shrink: 0;
-
-  &.is-reserved {
-    background: #ecfdf5;
-    border: 0.5px solid rgba(16, 185, 129, 0.4);
-    box-shadow: none;
-
-    .live-reserve-label {
-      color: #059669;
-    }
-  }
-
-  &:active {
-    opacity: 0.88;
-  }
-}
-
-.live-reserve-label {
-  font-size: 12px;
-  font-weight: 600;
-  color: #ffffff;
-  line-height: 1;
-}
-
-/* 分区标题 */
-.section-title-wrap {
-  margin: 18px 0 10px 0;
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-
-.section-heading {
-  font-size: 14.5px;
-  font-weight: 700;
-  color: #0f172a;
-}
-
-.section-subheading {
-  font-size: 11.5px;
-  color: #64748b;
-}
-
-/* 后续排期日历卡片 */
-.upcoming-calendar-list {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  margin-bottom: 20px;
-}
-
-.upcoming-calendar-card {
-  background: #ffffff;
-  border-radius: 12px;
-  border: 0.5px solid rgba(0, 0, 0, 0.06);
-  padding: 12px;
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
-
-.calendar-date-badge {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  width: 52px;
-  height: 52px;
-  background: #f0fdf4;
-  border: 0.5px solid rgba(16, 185, 129, 0.3);
-  border-radius: 10px;
-  flex-shrink: 0;
-}
-
-.cal-month-day {
-  font-size: 14px;
-  font-weight: 800;
-  color: #059669;
-  line-height: 1;
-  margin-bottom: 3px;
-}
-
-.cal-time-hour {
-  font-size: 10.5px;
-  font-weight: 600;
-  color: #047857;
-  line-height: 1;
-}
-
-.calendar-content-col {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
-.cal-title-row {
-  display: flex;
-  align-items: center;
-  gap: 5px;
-}
-
-.cal-tag-label {
+  vertical-align: 1.5px;
+  margin-right: 5px;
   font-size: 10px;
-  font-weight: 600;
-  color: #059669;
-  background: #ecfdf5;
-  padding: 1px 4px;
-  border-radius: 3px;
-  flex-shrink: 0;
-}
-
-.cal-topic-title {
-  font-size: 13.5px;
   font-weight: 700;
-  color: #1e293b;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  color: #ea580c;
+  background: #fff7ed;
+  padding: 1px 5px;
+  border-radius: var(--ac-r-tag);
+  line-height: 1.3;
 }
 
-.cal-summary-brief {
-  font-size: 11.5px;
-  color: #64748b;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.cal-speaker-chip {
+.wx-art-body-row {
   display: flex;
-  align-items: center;
-  gap: 5px;
-}
-
-.cal-host-avatar {
-  width: 16px;
-  height: 16px;
-  border-radius: 50%;
-  flex-shrink: 0;
-}
-
-.cal-host-name {
-  font-size: 11px;
-  color: #475569;
-}
-
-.calendar-action-col {
-  flex-shrink: 0;
-}
-
-.btn-copy-code-sm {
-  padding: 6px 9px;
-  background: #f8fafc;
-  border: 0.5px solid #cbd5e1;
-  border-radius: 6px;
-
-  &:active {
-    background: #f1f5f9;
-  }
-}
-
-.code-sm-text {
-  font-size: 11px;
-  color: #334155;
-  font-weight: 600;
-}
-
-/* 往期录播 */
-.replay-records-grid {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  margin-bottom: 20px;
-}
-
-.replay-record-card {
-  background: #ffffff;
-  border-radius: 12px;
-  border: 0.5px solid rgba(0, 0, 0, 0.06);
-  padding: 10px;
-  display: flex;
-  align-items: center;
+  align-items: flex-start;
+  justify-content: space-between;
   gap: 12px;
-
-  &:active {
-    background: #fbfbfe;
-  }
 }
 
-.replay-thumb-wrap {
-  position: relative;
-  width: 96px;
-  height: 60px;
-  border-radius: 8px;
-  overflow: hidden;
-  flex-shrink: 0;
-  background: #0f172a;
-}
-
-.replay-thumb-img {
-  width: 100%;
-  height: 100%;
-}
-
-.replay-duration-pill {
-  position: absolute;
-  right: 4px;
-  bottom: 4px;
-  padding: 1.5px 4px;
-  background: rgba(0, 0, 0, 0.7);
-  border-radius: 3px;
-}
-
-.duration-pill-text {
-  font-size: 9.5px;
-  color: #ffffff;
-  font-weight: 600;
-}
-
-.replay-info-col {
+.wx-art-left {
   flex: 1;
   min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 5px;
 }
 
-.replay-title-text {
-  font-size: 13.5px;
+.wx-art-title {
+  font-size: 15px;
   font-weight: 700;
-  color: #1e293b;
-  line-height: 1.35;
+  color: #0f172a;
+  line-height: 1.42;
   display: -webkit-box;
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
   overflow: hidden;
-  text-overflow: ellipsis;
+
+  &.is-read {
+    color: #94a3b8;
+    font-weight: 500;
+  }
 }
 
-.replay-meta-line {
-  display: flex;
-  align-items: center;
-  gap: 5px;
-}
-
-.replay-speaker,
-.replay-views {
-  font-size: 11px;
+.wx-art-summary {
+  font-size: 12.5px;
   color: #64748b;
+  line-height: 1.45;
+  display: -webkit-box;
+  -webkit-line-clamp: 1;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+
+  &.is-read {
+    color: #cbd5e1;
+  }
 }
 
-/* 参会指引 */
-.live-privilege-card {
-  background: #ffffff;
-  border-radius: 12px;
-  border: 0.5px solid #e2e8f0;
-  padding: 14px;
+.wx-art-thumb {
+  width: 100px;
+  height: 70px;
+  border-radius: var(--ac-r-media);
+  flex-shrink: 0;
+  background: var(--ac-inset);
 }
 
-.privilege-header {
+.wx-view-all-btn {
+  margin-top: 2px;
+  height: 42px;
+  background: var(--ac-surface);
+  border-radius: var(--ac-r-card);
+  border: 0.5px solid var(--ac-hairline);
   display: flex;
   align-items: center;
-  gap: 6px;
-  margin-bottom: 10px;
+  justify-content: center;
+
+  &:active {
+    background: var(--ac-inset);
+  }
 }
 
-.privilege-title {
+.wx-view-all-txt {
   font-size: 13px;
-  font-weight: 700;
-  color: #1e293b;
+  font-weight: 600;
+  color: #059669;
 }
 
-.privilege-list {
-  display: flex;
-  flex-direction: column;
-  gap: 7px;
-}
-
-.privilege-item {
-  display: flex;
-  align-items: flex-start;
-  gap: 5px;
-}
-
-.item-num {
-  font-size: 11.5px;
-  font-weight: 700;
-  color: #10b981;
-  line-height: 1.45;
-}
-
-.item-txt {
-  font-size: 11.5px;
-  color: #475569;
-  line-height: 1.45;
-}
-
-/* ==================== 弹窗 A：课表半屏抽屉 (Outline Drawer) ==================== */
-.outline-drawer-mask {
+/* ==================== 7. 轻量工具面板（z-index > 998，绝不被 TabBar 遮挡） ==================== */
+.utility-mask {
   position: fixed;
-  top: 0;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  z-index: 90;
-  background: rgba(0, 0, 0, 0.45);
+  inset: 0;
+  z-index: 1050;
+  background: rgba(7, 21, 43, 0.48);
   display: flex;
   flex-direction: column;
   justify-content: flex-end;
 }
 
-.outline-drawer-sheet {
+.utility-sheet {
   background: #ffffff;
-  border-radius: 18px 18px 0 0;
-  max-height: 80vh;
+  border-radius: 12px 12px 0 0;
+  max-height: 76vh;
   display: flex;
   flex-direction: column;
-  padding: 10px 16px 24px 16px;
-  animation: slideUp 0.25s ease-out;
-}
+  overflow: hidden;
+  padding-bottom: calc(env(safe-area-inset-bottom) + 12px);
 
-@keyframes slideUp {
-  from {
-    transform: translateY(100%);
-  }
-  to {
-    transform: translateY(0);
+  &.is-tall {
+    height: 82vh;
   }
 }
 
-.drawer-drag-handle {
+.sheet-drag-bar {
   width: 38px;
   height: 4px;
-  background: #cbd5e1;
+  background: rgba(15, 23, 42, 0.14);
   border-radius: 99px;
-  align-self: center;
-  margin-bottom: 12px;
-}
-
-.drawer-header-row {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 12px;
-  margin-bottom: 8px;
-}
-
-.drawer-title-col {
-  flex: 1;
-  min-width: 0;
-}
-
-.drawer-tag-row {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  margin-bottom: 4px;
-}
-
-.drawer-level-pill {
-  font-size: 10.5px;
-  font-weight: 600;
-  color: #059669;
-  background: #ecfdf5;
-  padding: 1.5px 6px;
-  border-radius: 4px;
-}
-
-.drawer-cat-text {
-  font-size: 11.5px;
-  color: #64748b;
-}
-
-.drawer-course-title {
-  font-size: 17px;
-  font-weight: 800;
-  color: #0f172a;
-  line-height: 1.35;
-}
-
-.drawer-close-btn {
-  padding: 4px;
+  margin: 10px auto 6px auto;
   flex-shrink: 0;
-
-  &:active {
-    opacity: 0.7;
-  }
 }
 
-.drawer-subhead-banner {
-  padding: 7px 10px;
-  background: #f8fafc;
-  border-radius: 6px;
-  margin-bottom: 12px;
-}
-
-.drawer-subhead-text {
-  font-size: 11.5px;
-  color: #64748b;
-}
-
-.drawer-lessons-scroll {
-  max-height: 46vh;
-  margin-bottom: 14px;
-}
-
-.drawer-lesson-item {
-  display: flex;
-  align-items: flex-start;
-  gap: 10px;
-  padding: 12px 0;
-  border-bottom: 0.5px solid #f1f5f9;
-
-  &:last-child {
-    border-bottom: none;
-  }
-}
-
-.lesson-num-badge {
-  width: 26px;
-  height: 26px;
-  background: #f1f5f9;
-  border-radius: 6px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-  margin-top: 2px;
-}
-
-.num-badge-text {
-  font-size: 12px;
-  font-weight: 700;
-  color: #475569;
-}
-
-.lesson-info-col {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
-.lesson-title-meta-line {
-  display: flex;
-  align-items: center;
-}
-
-.lesson-title-text {
-  font-size: 13.5px;
-  font-weight: 700;
-  color: #1e293b;
-  line-height: 1.4;
-}
-
-.lesson-tags-line {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.lesson-duration-pill {
-  font-size: 10.5px;
-  font-weight: 600;
-  color: #059669;
-  background: #ecfdf5;
-  padding: 1px 5px;
-  border-radius: 3px;
-}
-
-.lesson-module-tag {
-  font-size: 10.5px;
-  color: #64748b;
-}
-
-.lesson-summary-box {
-  font-size: 12px;
-  color: #64748b;
-  line-height: 1.45;
-  background: #f8fafc;
-  padding: 6px 8px;
-  border-radius: 6px;
-  margin-top: 2px;
-}
-
-.drawer-footer-actions {
-  display: flex;
-  gap: 8px;
-  padding-top: 8px;
-}
-
-.drawer-btn-reserve {
-  flex: 1.4;
-  padding: 11px 0;
-  background: linear-gradient(135deg, #10b981 0%, #059669 100%);
-  border-radius: 10px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-
-  &.is-reserved {
-    background: #ecfdf5;
-    border: 0.5px solid rgba(16, 185, 129, 0.4);
-    .drawer-reserve-text {
-      color: #059669;
-    }
-  }
-
-  &:active {
-    opacity: 0.9;
-  }
-}
-
-.drawer-reserve-text {
-  font-size: 13px;
-  font-weight: 700;
-  color: #ffffff;
-}
-
-.drawer-btn-pc {
-  flex: 1;
-  padding: 11px 0;
-  background: #f1f5f9;
-  border-radius: 10px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-
-  &:active {
-    background: #e2e8f0;
-  }
-}
-
-.drawer-pc-text {
-  font-size: 13px;
-  font-weight: 600;
-  color: #334155;
-}
-
-/* ==================== 弹窗 B：电脑端指引弹窗 (PC Guidance Modal) ==================== */
-.pc-guide-mask {
-  position: fixed;
-  top: 0;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  z-index: 95;
-  background: rgba(0, 0, 0, 0.5);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 24px;
-}
-
-.pc-guide-modal-dialog {
-  background: #ffffff;
-  border-radius: 16px;
-  width: 100%;
-  max-width: 330px;
-  padding: 18px 18px 20px 18px;
-  display: flex;
-  flex-direction: column;
-  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2);
-}
-
-.modal-top-bar {
+.utility-head {
+  padding: 6px 16px 12px 16px;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  margin-bottom: 12px;
+  border-bottom: 0.5px solid rgba(15, 23, 42, 0.06);
 }
 
-.modal-title {
+.utility-title {
   font-size: 16px;
-  font-weight: 800;
+  font-weight: 700;
   color: #0f172a;
 }
 
-.modal-close-icon {
-  padding: 2px;
-}
-
-.modal-body-content {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  margin-bottom: 16px;
-}
-
-.modal-intro {
-  font-size: 12.5px;
-  color: #475569;
-  line-height: 1.5;
-}
-
-.step-guide-box {
-  background: #f8fafc;
-  border-radius: 10px;
-  padding: 12px;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.guide-step-row {
-  display: flex;
-  align-items: flex-start;
-  gap: 8px;
-}
-
-.step-circle {
-  width: 18px;
-  height: 18px;
-  background: #10b981;
+.utility-close {
+  width: 32px;
+  height: 32px;
   border-radius: 50%;
+  background: var(--ac-inset);
   display: flex;
   align-items: center;
   justify-content: center;
-  flex-shrink: 0;
-  margin-top: 1px;
 }
 
-.step-num {
-  font-size: 10.5px;
-  font-weight: 700;
-  color: #ffffff;
+.utility-scroll {
+  flex: 1;
+  min-height: 180px;
+  padding: 14px 16px;
+  box-sizing: border-box;
 }
 
-.step-detail {
-  font-size: 12px;
-  color: #1e293b;
-  line-height: 1.4;
+.unlocked-group {
+  margin-bottom: 18px;
 }
 
-.pc-url-display-box {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 9px 12px;
-  background: #ecfdf5;
-  border: 0.5px solid rgba(16, 185, 129, 0.35);
-  border-radius: 8px;
-
-  &:active {
-    background: #d1fae5;
-  }
-}
-
-.pc-url-text {
+.unlocked-group-label {
   font-size: 12px;
   font-weight: 600;
-  color: #065f46;
+  color: #64748b;
+  margin-bottom: 10px;
+  display: block;
+}
+
+.unlocked-row {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 9px 0;
+  border-bottom: 0.5px solid rgba(15, 23, 42, 0.05);
+
+  &:last-child { border-bottom: none; }
+}
+
+.unlocked-thumb {
+  width: 68px;
+  height: 44px;
+  border-radius: var(--ac-r-media);
+  flex-shrink: 0;
+  background: var(--ac-ink-1);
+}
+
+.unlocked-info {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.unlocked-title {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: #0f172a;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  flex: 1;
-  margin-right: 8px;
 }
 
-.copy-badge-pill {
-  padding: 2.5px 7px;
-  background: #10b981;
-  border-radius: 4px;
+.unlocked-sub {
+  font-size: 11.5px;
+  color: #64748b;
+}
+
+.unlocked-go {
+  font-size: 12px;
+  font-weight: 600;
+  color: #059669;
   flex-shrink: 0;
 }
 
-.copy-badge-text {
-  font-size: 10.5px;
-  font-weight: 600;
-  color: #ffffff;
-}
-
-.modal-footer-row {
-  display: flex;
-}
-
-.btn-modal-primary {
-  width: 100%;
-  padding: 11px 0;
-  background: linear-gradient(135deg, #10b981 0%, #059669 100%);
-  border-radius: 10px;
+.search-bar-header {
+  padding: 6px 16px 12px 16px;
   display: flex;
   align-items: center;
-  justify-content: center;
-
-  &:active {
-    opacity: 0.9;
-  }
+  gap: 10px;
+  border-bottom: 0.5px solid rgba(15, 23, 42, 0.06);
 }
 
-.btn-modal-label {
+.search-input-box {
+  flex: 1;
+  height: 36px;
+  background: var(--ac-inset);
+  border-radius: 99px;
+  padding: 0 12px;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.search-field-input {
+  flex: 1;
   font-size: 13.5px;
-  font-weight: 700;
-  color: #ffffff;
+  color: #0f172a;
+}
+
+.search-clear-btn {
+  font-size: 12px;
+  color: #64748b;
+}
+
+.search-cancel-btn {
+  font-size: 14px;
+  font-weight: 600;
+  color: #334155;
+  flex-shrink: 0;
+}
+
+.search-empty-tip {
+  padding: 44px 0;
+  text-align: center;
+}
+
+.search-results-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.search-group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.search-group-title {
+  font-size: 12px;
+  font-weight: 600;
+  color: #64748b;
+  margin-bottom: 2px;
+}
+
+.search-result-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 0;
+  border-bottom: 0.5px solid rgba(15, 23, 42, 0.05);
+}
+
+.result-badge {
+  font-size: 10.5px;
+  font-weight: 600;
+  padding: 2px 6px;
+  border-radius: var(--ac-r-tag);
+  flex-shrink: 0;
+
+  &.is-course { background: #ecfdf5; color: #059669; }
+  &.is-live { background: #fef2f2; color: #dc2626; }
+  &.is-column { background: #f1f5f9; color: #475569; }
+}
+
+.result-title {
+  flex: 1;
+  min-width: 0;
+  font-size: 13.5px;
+  color: #0f172a;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 </style>

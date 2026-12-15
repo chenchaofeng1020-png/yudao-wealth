@@ -215,6 +215,8 @@ export interface TencentMeetingRecord {
   creator: string; // e.g. "志诚", "若琪"
   creatorAvatar?: string;
   creatorTitle?: string; // e.g. "星主 / 资深宏观对冲基金经理"
+  guests?: { name: string; title?: string }[]; // 特邀嘉宾（纯信息记录，线下与主播同框）
+  pinnedNotice?: string; // 直播间置顶公告
   status: 'upcoming' | 'live' | 'finished'; // 待开始, 进行中, 已结束
   scheduledStartTime: string; // e.g. "2026-09-28 20:00"
   actualStartTime?: string; // e.g. "2026-09-28 19:58" or "——"

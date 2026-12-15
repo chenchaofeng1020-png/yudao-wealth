@@ -1763,6 +1763,8 @@ export const actions = {
     if (!appState.isLoggedIn) {
       const isDeepContent =
         path === '/pages/column/reader' ||
+        path === '/pages/column/course-detail' ||
+        path === '/pages/column/live-detail' ||
         path === '/pages/feed/detail' ||
         path === '/pages/activity/detail' ||
         Boolean(query.colId || query.columnId || query.invite);

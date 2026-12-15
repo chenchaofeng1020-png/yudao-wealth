@@ -1,0 +1,1012 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>直播管理后台升级原型（运营控场 · 播后数据 · 回放闭环）</title>
+<style>
+:root{
+  --ink:#0f172a; --body:#1e293b; --sub:#64748b; --mute:#94a3b8;
+  --line:#e2e8f0; --line-lt:#f1f5f9; --head:#f8fafc;
+  --blue:#2563eb; --blue-dk:#1d4ed8; --green:#10b981; --green-dk:#059669;
+  --amber:#d97706; --red:#dc2626;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+body{
+  font-family:-apple-system,BlinkMacSystemFont,'PingFang SC','Hiragino Sans GB','Microsoft YaHei',sans-serif;
+  background:#f5f7fa;color:var(--body);font-size:14px;min-height:100vh;
+}
+button{font-family:inherit;cursor:pointer;border:none;background:none}
+input,select,textarea{font-family:inherit}
+.num{font-variant-numeric:tabular-nums}
+
+/* ============ 后台框架 ============ */
+.admin-shell{display:grid;grid-template-columns:208px 1fr;min-height:100vh}
+.admin-side{background:#001529;color:rgba(255,255,255,.65);padding:14px 10px;position:sticky;top:0;height:100vh}
+.admin-logo{display:flex;align-items:center;gap:9px;color:#fff;font-weight:700;font-size:15px;padding:6px 12px 16px}
+.admin-logo .lg{width:26px;height:26px;border-radius:7px;background:linear-gradient(135deg,#10b981,#059669);display:flex;align-items:center;justify-content:center;font-size:12px;color:#fff;font-weight:800}
+.menu-item{padding:9px 14px;border-radius:7px;font-size:13.5px;margin-bottom:2px;display:flex;align-items:center;gap:9px}
+.menu-item.active{background:var(--blue);color:#fff;font-weight:600}
+.menu-group{font-size:11px;color:rgba(255,255,255,.35);padding:14px 14px 6px;letter-spacing:.5px}
+.admin-main{display:flex;flex-direction:column;min-width:0}
+.admin-crumb{height:52px;background:#fff;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;padding:0 24px;font-size:13px;color:var(--sub)}
+.admin-crumb b{color:var(--ink);font-weight:600}
+.proto-tag{font-size:11.5px;padding:3px 9px;border-radius:99px;background:#eff6ff;color:var(--blue);font-weight:600}
+
+.screen{display:none}
+.screen.active{display:block;animation:fadein .2s ease}
+@keyframes fadein{from{opacity:0}to{opacity:1}}
+
+/* ============ 原型屏幕切换浮层 ============ */
+.proto-switch{position:fixed;right:18px;bottom:18px;z-index:200;display:flex;flex-direction:column;gap:5px;background:rgba(15,23,42,.92);padding:10px;border-radius:12px;backdrop-filter:blur(10px);box-shadow:0 10px 30px rgba(15,23,42,.3)}
+.proto-switch .ps-label{font-size:10px;color:rgba(255,255,255,.55);padding:0 4px 2px;letter-spacing:.5px}
+.ps-btn{color:#fff;font-size:12px;padding:6px 12px;border-radius:7px;text-align:left;white-space:nowrap}
+.ps-btn:hover{background:rgba(255,255,255,.12)}
+.ps-btn.active{background:var(--blue);font-weight:700}
+
+/* ============ 通用布局与控件 ============ */
+.live-manage-layout{display:flex;flex-direction:column;min-height:calc(100vh - 52px);background:#fff}
+.cms-header-bar{height:56px;background:#fff;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;padding:0 28px;flex-shrink:0}
+.header-title{font-size:16px;font-weight:700;color:var(--ink);display:flex;align-items:center;gap:10px}
+.header-actions{display:flex;align-items:center;gap:10px}
+.btn-blue{display:inline-flex;align-items:center;gap:6px;background:var(--blue);color:#fff;border:1px solid var(--blue);padding:7px 15px;border-radius:6px;font-size:13.5px;font-weight:600}
+.btn-blue:hover{background:var(--blue-dk)}
+.btn-green{display:inline-flex;align-items:center;gap:6px;background:var(--green-dk);color:#fff;border:1px solid var(--green-dk);padding:7px 15px;border-radius:6px;font-size:13.5px;font-weight:600}
+.btn-red{display:inline-flex;align-items:center;gap:6px;background:#dc2626;color:#fff;border:1px solid #dc2626;padding:7px 15px;border-radius:6px;font-size:13.5px;font-weight:600}
+.btn-ghost{display:inline-flex;align-items:center;gap:6px;background:#fff;color:var(--body);border:1px solid var(--line);padding:7px 14px;border-radius:6px;font-size:13.5px;font-weight:500}
+.btn-ghost:hover{border-color:#cbd5e1;background:var(--head)}
+.live-main-container{flex:1;background:#fff;padding:22px 28px 96px;display:flex;flex-direction:column;gap:18px}
+
+/* ============ 徽标与表格 ============ */
+.filters-toolbar-row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.filter-dropdown-group{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.filter-select{background:#fff;border:1px solid var(--line);border-radius:6px;padding:7px 26px 7px 10px;font-size:13.5px;color:#334155}
+.search-input-box{display:flex;align-items:center;gap:7px;background:#fff;border:1px solid var(--line);border-radius:6px;padding:6px 12px;width:230px}
+.search-text-input{border:none;outline:none;font-size:13.5px;width:100%}
+.table-card-wrapper{background:#fff;border:1px solid var(--line);border-radius:8px;overflow-x:auto}
+.records-table{width:100%;border-collapse:separate;border-spacing:0;min-width:1180px}
+.records-table th{padding:11px 14px;text-align:left;font-size:13px;font-weight:600;background:var(--head);border-bottom:1px solid var(--line);color:var(--sub);white-space:nowrap}
+.records-table td{padding:13px 14px;font-size:13.5px;color:var(--body);border-bottom:1px solid var(--line-lt);vertical-align:middle;white-space:nowrap}
+.records-table tbody tr:hover td{background:#fcfcfd}
+th.col-actions,td.col-actions{position:sticky;right:0;background:#fff;box-shadow:-6px 0 8px -6px rgba(15,23,42,.15)}
+th.col-actions{background:var(--head)}
+
+.mode-badge{display:inline-flex;align-items:center;padding:2px 7px;border-radius:4px;font-size:11px;font-weight:700;margin-left:6px}
+.mode-land{background:#f1f5f9;color:#475569}
+.mode-port{background:#ecfdf5;color:#059669;border:1px solid #a7f3d0}
+
+.status-indicator{display:inline-flex;align-items:center;gap:6px}
+.status-dot{width:7px;height:7px;border-radius:50%;flex-shrink:0}
+.dot-live{background:var(--green);box-shadow:0 0 0 3px rgba(16,185,129,.25)}
+.dot-interrupted{background:#f59e0b;box-shadow:0 0 0 3px rgba(245,158,11,.25)}
+.dot-upcoming{background:#3b82f6}
+.dot-finished{background:var(--mute)}
+.text-live{color:var(--green-dk);font-weight:600}
+.text-interrupted{color:#d97706;font-weight:600}
+.text-upcoming{color:#2563eb;font-weight:600}
+.shelf-tag{display:inline-flex;padding:2px 8px;border-radius:999px;font-size:11.5px;font-weight:600}
+.shelf-on{background:#ecfdf5;color:#059669;border:1px solid #a7f3d0}
+.shelf-rec{background:#eff6ff;color:#2563eb;border:1px solid #bfdbfe}
+.shelf-fail{background:#fef2f2;color:#dc2626;border:1px solid #fecaca}
+.shelf-pending{background:#f1f5f9;color:#475569;border:1px solid #e2e8f0}
+.shelf-off{background:#fff7ed;color:#ea580c;border:1px solid #fed7aa}
+
+.op-links{display:flex;align-items:center;gap:12px}
+.op-link{font-size:13.5px;font-weight:600;color:var(--blue)}
+.op-link.green{color:var(--green-dk)}
+.op-link.warn{color:#dc2626}
+.op-link.sub{color:var(--sub)}
+
+/* ============ 汇总指标卡 ============ */
+.summary-strip{display:grid;grid-template-columns:repeat(5,1fr);gap:12px}
+.summary-card{background:var(--head);border:1px solid var(--line);border-radius:10px;padding:14px 16px}
+.summary-num{font-size:21px;font-weight:800;color:var(--ink)}
+.summary-label{font-size:12px;color:var(--sub);margin-top:4px;display:flex;justify-content:space-between}
+.summary-delta{font-size:11px;font-weight:600;color:var(--green-dk)}
+
+/* ============ 抽屉样式 ============ */
+.drawer-mask{position:fixed;inset:0;z-index:100;background:rgba(15,23,42,.45);display:flex;justify-content:flex-end}
+.cms-drawer-panel{width:min(700px,94vw);background:#fff;display:flex;flex-direction:column;box-shadow:-8px 0 32px rgba(15,23,42,.18)}
+.cms-drawer-header{display:flex;align-items:center;justify-content:space-between;padding:14px 20px;border-bottom:1px solid var(--line)}
+.drawer-body{flex:1;overflow-y:auto;padding:18px 22px}
+.drawer-footer{display:flex;justify-content:flex-end;gap:10px;padding:12px 22px;border-top:1px solid var(--line)}
+.form-section{margin-bottom:22px}
+.form-section-title{font-size:13.5px;font-weight:700;color:var(--ink);display:flex;align-items:center;gap:8px;margin-bottom:12px}
+.form-section-title::before{content:'';width:3px;height:13px;border-radius:2px;background:var(--blue)}
+.form-row{display:flex;align-items:flex-start;gap:14px;margin-bottom:14px}
+.form-label{width:96px;flex-shrink:0;font-size:13.5px;color:var(--sub);padding-top:8px;text-align:right}
+.form-label .req{color:#ef4444;margin-left:2px}
+.form-ctrl{flex:1;min-width:0}
+.form-input,.form-select,.form-textarea{width:100%;border:1px solid var(--line);border-radius:6px;padding:8px 12px;font-size:13.5px;color:var(--ink);background:#fff}
+.form-hint{font-size:12px;color:var(--mute);margin-top:5px;line-height:1.5}
+
+.radio-card-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
+.radio-card-grid.cols-3{grid-template-columns:repeat(3,1fr)}
+.choice-card{border:1.5px solid var(--line);border-radius:8px;padding:10px 12px;text-align:left;background:#fff;transition:.15s}
+.choice-card.active{border-color:var(--blue);background:#eff6ff}
+.choice-title{font-size:13px;font-weight:700;color:var(--ink);display:flex;align-items:center;justify-content:space-between}
+.choice-sub{font-size:11.5px;color:var(--sub);margin-top:4px;line-height:1.4}
+
+.upload-box{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;border:1px dashed #cbd5e1;border-radius:8px;background:var(--head);color:var(--sub);font-size:13px;padding:16px;text-align:center}
+.upload-box.port-box{width:135px;height:210px}
+.upload-box.land-box{width:260px;height:146px}
+
+.obs-box{background:#f8fafc;border:1px solid var(--line);border-radius:8px;padding:12px 14px;display:flex;flex-direction:column;gap:8px;font-size:13px}
+.obs-row{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.obs-code{font-family:ui-monospace,Menlo,monospace;background:#fff;border:1px solid var(--line);padding:4px 8px;border-radius:5px;flex:1;font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+/* ============ Screen C: 现场中控台（助教运营） ============ */
+.ops-grid{display:grid;grid-template-columns:340px 1fr 290px;gap:16px}
+.ops-panel{border:1px solid var(--line);border-radius:10px;background:#fff;display:flex;flex-direction:column;overflow:hidden}
+.ops-head{padding:12px 16px;border-bottom:1px solid var(--line);background:var(--head);font-size:13.5px;font-weight:700;display:flex;align-items:center;justify-content:space-between}
+.ops-body{padding:14px 16px;flex:1;overflow-y:auto;display:flex;flex-direction:column;gap:12px}
+.monitor-box{aspect-ratio:9/14;max-height:240px;margin:0 auto;background:#0f172a;border-radius:8px;position:relative;overflow:hidden;display:flex;flex-direction:column;justify-content:space-between;padding:10px;color:#fff;width:165px}
+.monitor-ppt-slot{height:58px;background:#f8fafc;color:#0f172a;border-radius:4px;padding:5px;font-size:10px;font-weight:700;margin-top:26px}
+.monitor-pill{position:absolute;top:8px;left:8px;background:rgba(15,23,42,.75);color:#fff;font-size:10.5px;padding:2px 7px;border-radius:99px;display:flex;align-items:center;gap:4px}
+
+.chat-mod-row{border:1px solid var(--line-lt);border-radius:8px;padding:10px 12px;display:flex;flex-direction:column;gap:6px}
+.chat-mod-row.is-featured{border-color:#fcd34d;background:#fffbeb}
+.chat-mod-row.is-deleted{opacity:.45;background:#f8fafc}
+.chat-mod-top{display:flex;align-items:center;justify-content:space-between;font-size:12px}
+.chat-mod-ops{display:flex;gap:6px}
+.mod-btn{font-size:11.5px;padding:2px 7px;border-radius:4px;border:1px solid var(--line);color:var(--sub);background:#fff}
+.mod-btn:hover{border-color:var(--blue);color:var(--blue)}
+.mod-btn.danger:hover{border-color:#dc2626;color:#dc2626}
+.mod-btn.gold{border-color:#f59e0b;color:#b45309;background:#fef3c7}
+
+/* ============ Screen D: 播后数据汇总统计看板 ============ */
+.funnel-row{display:grid;grid-template-columns:repeat(6,1fr);gap:10px}
+.funnel-step{background:#fff;border:1px solid var(--line);border-radius:10px;padding:12px 14px;position:relative}
+.funnel-step.is-hl{border-color:#a7f3d0;background:#ecfdf5}
+.funnel-kicker{font-size:11.5px;color:var(--sub)}
+.funnel-val{font-size:20px;font-weight:800;color:var(--ink);margin:4px 0 2px}
+.funnel-rate{font-size:11px;color:var(--blue);font-weight:600}
+
+.charts-two-col{display:grid;grid-template-columns:1.45fr 1fr;gap:16px}
+.panel-box{background:#fff;border:1px solid var(--line);border-radius:10px;padding:16px 18px;display:flex;flex-direction:column;gap:12px}
+.panel-head-row{display:flex;align-items:center;justify-content:space-between;font-size:14px;font-weight:700;color:var(--ink)}
+.dist-bar-wrap{display:flex;flex-direction:column;gap:10px}
+.dist-item{display:flex;flex-direction:column;gap:5px}
+.dist-label{display:flex;justify-content:space-between;font-size:12.5px}
+.dist-track{height:8px;border-radius:99px;background:var(--line-lt);overflow:hidden}
+.dist-fill{height:100%;border-radius:99px}
+
+.sub-tabs{display:flex;gap:18px;border-bottom:1px solid var(--line);margin-bottom:4px}
+.sub-tab{padding:8px 2px;font-size:13.5px;font-weight:600;color:var(--sub);border-bottom:2px solid transparent}
+.sub-tab.active{color:var(--blue);border-bottom-color:var(--blue)}
+
+/* ============ Screen E: 回放与异常补救 ============ */
+.alert-banner{padding:12px 16px;border-radius:8px;display:flex;align-items:center;justify-content:space-between;gap:12px;font-size:13.5px}
+.alert-warn{background:#fffbeb;border:1px solid #fde68a;color:#92400e}
+.alert-danger{background:#fef2f2;border:1px solid #fecaca;color:#991b1b}
+.alert-ok{background:#ecfdf5;border:1px solid #a7f3d0;color:#065f46}
+
+.replay-grid{display:grid;grid-template-columns:360px 1fr;gap:18px}
+.replay-player-box{aspect-ratio:16/9;background:#0f172a;border-radius:10px;position:relative;overflow:hidden;display:flex;flex-direction:column;align-items:center;justify-content:center;color:#fff;gap:8px}
+.replay-flow-steps{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:12px}
+.rf-step{padding:4px 10px;border-radius:99px;background:var(--head);border:1px solid var(--line);color:var(--sub)}
+.rf-step.active{background:#eff6ff;border-color:var(--blue);color:var(--blue);font-weight:700}
+
+.chapter-row{display:grid;grid-template-columns:80px 1fr 64px;gap:8px;align-items:center;margin-bottom:8px}
+.md-split{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.md-preview-box{border:1px solid var(--line);border-radius:8px;padding:14px;background:var(--head);font-size:13px;line-height:1.7}
+.md-preview-box table{width:100%;border-collapse:collapse;margin-top:8px;background:#fff}
+.md-preview-box th,.md-preview-box td{border:1px solid var(--line);padding:6px 8px;font-size:12px;text-align:left}
+.md-preview-box th{background:#f1f5f9}
+
+.toast-tip{position:fixed;top:22px;left:50%;transform:translateX(-50%);z-index:300;background:#0f172a;color:#fff;padding:8px 18px;border-radius:99px;font-size:13px;display:none;box-shadow:0 8px 24px rgba(15,23,42,.25)}
+</style>
+</head>
+<body>
+
+<div id="toast" class="toast-tip"></div>
+
+<div class="admin-shell">
+  <aside class="admin-side">
+    <div class="admin-logo"><span class="lg">财</span><span>星球运营后台</span></div>
+    <div class="menu-group">学院与直播</div>
+    <div class="menu-item active" onclick="goScreen('scr-list')">● 直播管理</div>
+    <div class="menu-item" onclick="goScreen('scr-analytics')">○ 播后数据汇总</div>
+    <div class="menu-item">○ 体系课程</div>
+    <div class="menu-item">○ 深度专栏</div>
+    <div class="menu-group">会员与订单</div>
+    <div class="menu-item">○ 订单中心</div>
+    <div class="menu-item">○ 会员与白名单</div>
+    <div class="menu-group">系统配置</div>
+    <div class="menu-item" onclick="goScreen('scr-settings')">○ 云直播设置</div>
+  </aside>
+
+  <div class="admin-main">
+    <div class="admin-crumb">
+      <div>首页 / 学院管理 / <b id="crumbTitle">直播管理列表（聚焦策划·控场·数据·回放）</b></div>
+      <span class="proto-tag">管理端产品原型（开播推流走 OBS / 腾讯云助手）</span>
+    </div>
+
+    <!-- ==================== Screen A: 直播管理列表 & 汇总总览 ==================== -->
+    <section class="screen active" id="scr-list">
+      <div class="live-manage-layout">
+        <header class="cms-header-bar">
+          <h1 class="header-title">直播管理</h1>
+          <div class="header-actions">
+            <button class="btn-ghost" onclick="goScreen('scr-analytics')">播后汇总看板</button>
+            <button class="btn-ghost" onclick="goScreen('scr-settings')">云直播设置</button>
+            <button class="btn-blue" onclick="goScreen('scr-create')">＋ 新建直播</button>
+          </div>
+        </header>
+
+        <main class="live-main-container">
+          <!-- 全局汇总指标卡 -->
+          <div class="summary-strip num">
+            <div class="summary-card">
+              <div class="summary-num">28 场</div>
+              <div class="summary-label"><span>累计开播场次</span><span class="summary-delta">直播中 2 场</span></div>
+            </div>
+            <div class="summary-card">
+              <div class="summary-num">14,680</div>
+              <div class="summary-label"><span>总观看人次（直播+回放）</span><span class="summary-delta">场均 524</span></div>
+            </div>
+            <div class="summary-card">
+              <div class="summary-num">81.4%</div>
+              <div class="summary-label"><span>预约到场转化率</span><span class="summary-delta">均值 +4.2%</span></div>
+            </div>
+            <div class="summary-card">
+              <div class="summary-num">19 场</div>
+              <div class="summary-label"><span>已上架回放</span><span class="summary-delta">1 场异常待补录</span></div>
+            </div>
+            <div class="summary-card">
+              <div class="summary-num">¥42,860</div>
+              <div class="summary-label"><span>回放累计成交额</span><span class="summary-delta">786 单</span></div>
+            </div>
+          </div>
+
+          <div class="filters-toolbar-row">
+            <div class="filter-dropdown-group">
+              <select class="filter-select"><option>全部画面模式</option><option>横屏 16:9</option><option>竖屏 9:16</option></select>
+              <select class="filter-select"><option>全部直播状态</option><option>待开播</option><option>直播中</option><option>信号中断</option><option>已结束</option></select>
+              <select class="filter-select"><option>全部回放状态</option><option>已上架</option><option>待上架</option><option>录制中</option><option>录制失败</option><option>已下架</option></select>
+              <div class="search-input-box"><input class="search-text-input" placeholder="搜索直播标题 / 流名称..."></div>
+            </div>
+            <button class="btn-ghost" style="padding:6px 12px;font-size:13px">重置筛选</button>
+          </div>
+
+          <div class="table-card-wrapper">
+            <table class="records-table">
+              <thead>
+                <tr>
+                  <th>直播标题 & 画面模式</th>
+                  <th>主讲人</th>
+                  <th>直播状态</th>
+                  <th>预约 / 观看</th>
+                  <th>回放状态</th>
+                  <th>限免与售价</th>
+                  <th>已购 / 收入</th>
+                  <th>开播时间</th>
+                  <th class="col-actions">操作</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><b>全球议息会议推演与四季度核心持仓复盘</b><span class="mode-badge mode-land">横屏 16:9</span></td>
+                  <td>老林说宏观</td>
+                  <td><span class="status-indicator"><span class="status-dot dot-live"></span><span class="text-live">直播中 · 685在线</span></span></td>
+                  <td class="num">542 / 790</td>
+                  <td><span style="color:var(--mute)">—</span></td>
+                  <td><span style="color:var(--mute)">待下播配置</span></td>
+                  <td><span style="color:var(--mute)">—</span></td>
+                  <td class="time-cell">09-28 20:00</td>
+                  <td class="col-actions">
+                    <div class="op-links">
+                      <button class="op-link green" onclick="goScreen('scr-ops')">中控台</button>
+                      <button class="op-link" onclick="goScreen('scr-create')">推流与编辑</button>
+                    </div>
+                  </td>
+                </tr>
+                <tr>
+                  <td><b>2026 自主智能体 Agent 产业落地与推理算力架构</b><span class="mode-badge mode-port">竖屏 9:16</span></td>
+                  <td>若琪</td>
+                  <td><span class="status-indicator"><span class="status-dot dot-live"></span><span class="text-live">直播中 · 412在线</span></span></td>
+                  <td class="num">389 / 468</td>
+                  <td><span style="color:var(--mute)">—</span></td>
+                  <td><span style="color:var(--mute)">待下播配置</span></td>
+                  <td><span style="color:var(--mute)">—</span></td>
+                  <td class="time-cell">09-29 20:00</td>
+                  <td class="col-actions">
+                    <div class="op-links">
+                      <button class="op-link green" onclick="goScreen('scr-ops')">中控台</button>
+                      <button class="op-link" onclick="goScreen('scr-create')">推流与编辑</button>
+                    </div>
+                  </td>
+                </tr>
+                <tr>
+                  <td><b>全球 AI 算力基础设施深度剖析</b><span class="mode-badge mode-land">横屏 16:9</span></td>
+                  <td>志诚</td>
+                  <td><span class="status-indicator"><span class="status-dot dot-interrupted"></span><span class="text-interrupted">信号中断（剩 02:14）</span></span></td>
+                  <td class="num">356 / 298</td>
+                  <td><span class="shelf-tag shelf-pending">等待恢复</span></td>
+                  <td><span style="color:var(--mute)">—</span></td>
+                  <td><span style="color:var(--mute)">—</span></td>
+                  <td class="time-cell">10-02 19:30</td>
+                  <td class="col-actions">
+                    <div class="op-links">
+                      <button class="op-link" onclick="goScreen('scr-ops')">中控台</button>
+                      <button class="op-link warn" onclick="goScreen('scr-replay')">中断处置</button>
+                    </div>
+                  </td>
+                </tr>
+                <tr>
+                  <td><b>科技成长股三季报复盘与大类资产防守</b><span class="mode-badge mode-port">竖屏 9:16</span></td>
+                  <td>若琪</td>
+                  <td><span class="status-indicator"><span class="status-dot dot-finished"></span><span>已结束</span></span></td>
+                  <td class="num">410 / 348</td>
+                  <td><span class="shelf-tag shelf-fail">录制失败</span></td>
+                  <td><span style="color:var(--mute)">需补录后上架</span></td>
+                  <td><span style="color:var(--mute)">—</span></td>
+                  <td class="time-cell">09-24 20:00</td>
+                  <td class="col-actions">
+                    <div class="op-links">
+                      <button class="op-link warn" onclick="goScreen('scr-replay')">补录 MP4</button>
+                      <button class="op-link" onclick="goScreen('scr-analytics')">复盘数据</button>
+                    </div>
+                  </td>
+                </tr>
+                <tr>
+                  <td><b>大模型云服务 MaaS 与私有化算力租赁</b><span class="mode-badge mode-land">横屏 16:9</span></td>
+                  <td>志诚</td>
+                  <td><span class="status-indicator"><span class="status-dot dot-finished"></span><span>已结束</span></span></td>
+                  <td class="num">498 / 1,260</td>
+                  <td><span class="shelf-tag shelf-on">已上架</span></td>
+                  <td class="num"><b>¥49</b> · 限免剩5天</td>
+                  <td class="num">36单 / <b>¥1,764</b></td>
+                  <td class="time-cell">09-26 20:00</td>
+                  <td class="col-actions">
+                    <div class="op-links">
+                      <button class="op-link" onclick="goScreen('scr-analytics')">数据复盘</button>
+                      <button class="op-link sub" onclick="goScreen('scr-replay')">回放管理</button>
+                    </div>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </main>
+      </div>
+    </section>
+
+    <!-- ==================== Screen B: 新建/编辑场次 & OBS 推流参数模板 ==================== -->
+    <section class="screen" id="scr-create">
+      <div class="live-manage-layout" style="opacity:.45">
+        <header class="cms-header-bar"><h1 class="header-title">直播管理</h1></header>
+      </div>
+      <div class="drawer-mask">
+        <div class="cms-drawer-panel">
+          <div class="cms-drawer-header">
+            <b style="font-size:15px">新建 / 编辑直播（策划 · 推流信息 · OBS 模板）</b>
+            <button onclick="goScreen('scr-list')" style="font-size:15px;color:var(--sub)">✕</button>
+          </div>
+          <div class="drawer-body">
+            <div class="form-section">
+              <div class="form-section-title">1. 画面方向与开播指引</div>
+              <div class="form-row">
+                <span class="form-label">画面方向<span class="req">*</span></span>
+                <div class="form-ctrl">
+                  <div class="radio-card-grid">
+                    <button type="button" class="choice-card" id="dir-land" onclick="setFormDir('land')">
+                      <div class="choice-title"><span>横屏直播 (16:9)</span><span class="mode-badge mode-land">1920×1080 / 720P</span></div>
+                      <div class="choice-sub">适合电脑大屏看盘、研报与 Excel 深度拆解</div>
+                    </button>
+                    <button type="button" class="choice-card active" id="dir-port" onclick="setFormDir('port')">
+                      <div class="choice-title"><span>竖屏直播 (9:16)</span><span class="mode-badge mode-port">720×1280 竖屏</span></div>
+                      <div class="choice-sub">手机端全屏沉浸；建议 PPT 放顶部 12%~44% 避开底部评论区</div>
+                    </button>
+                  </div>
+                  <div class="form-hint">仅「待开播」状态支持修改方向；开播推流后自动锁定</div>
+                </div>
+              </div>
+
+              <div class="form-row">
+                <span class="form-label">推流信息<br><span style="font-size:11px;color:var(--mute)">(给主播用)</span></span>
+                <div class="form-ctrl">
+                  <div class="obs-box">
+                    <div class="obs-row">
+                      <span style="color:var(--sub);width:68px">推流服务器</span>
+                      <span class="obs-code">rtmp://push.live.wealthplanet.cn/live/</span>
+                      <button type="button" class="btn-ghost" style="padding:3px 10px;font-size:12px" onclick="showToast('已复制推流服务器地址')">复制</button>
+                    </div>
+                    <div class="obs-row">
+                      <span style="color:var(--sub);width:68px">推流密钥</span>
+                      <span class="obs-code">live-b3qm85tx?txSecret=8f3b21c...</span>
+                      <button type="button" class="btn-ghost" style="padding:3px 10px;font-size:12px" onclick="showToast('已复制推流密钥')">复制</button>
+                    </div>
+                    <div class="obs-row" style="border-top:1px dashed var(--line);padding-top:8px;margin-top:2px">
+                      <span style="font-size:12px;color:var(--body)" id="obsTplHint"><b>推荐开播工具：</b>OBS Studio（含「竖屏上PPT下真人」预设场景）</span>
+                      <button type="button" class="btn-blue" style="padding:4px 10px;font-size:12px" onclick="showToast('已下载：竖屏PPT+人像OBS场景配置.json')">下载 OBS 模板</button>
+                    </div>
+                  </div>
+                  <div class="form-hint">注：主播无需登录腾讯云控制台，直接复制上方地址填入 OBS 即可；应急情况也可由运营在腾讯云控制台使用官方 Web 推流兜底。</div>
+                </div>
+              </div>
+            </div>
+
+            <div class="form-section">
+              <div class="form-section-title">2. 场次基础信息与封面</div>
+              <div class="form-row">
+                <span class="form-label">直播标题<span class="req">*</span></span>
+                <div class="form-ctrl"><input class="form-input" value="2026 自主智能体 Agent 产业落地与推理算力架构"></div>
+              </div>
+              <div class="form-row">
+                <span class="form-label">主讲人与分类<span class="req">*</span></span>
+                <div class="form-ctrl" style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+                  <select class="form-select"><option>若琪（前沿产业顾问）</option><option>老林说宏观（星主）</option></select>
+                  <select class="form-select"><option>板块机会</option><option>市场行情</option></select>
+                </div>
+              </div>
+              <div class="form-row">
+                <span class="form-label">预计开播<span class="req">*</span></span>
+                <div class="form-ctrl"><input class="form-input" value="2026-09-29 20:00"></div>
+              </div>
+              <div class="form-row">
+                <span class="form-label">封面图</span>
+                <div class="form-ctrl">
+                  <div id="formCoverBox" class="upload-box port-box">
+                    <span style="font-size:20px">＋</span>
+                    <span id="formCoverTxt">上传竖屏封面<br>建议 9:16 (720×1280)</span>
+                  </div>
+                </div>
+              </div>
+              <div class="form-row">
+                <span class="form-label">互动开关</span>
+                <div class="form-ctrl" style="display:flex;gap:18px;padding-top:8px;font-size:13px">
+                  <label><input type="checkbox" checked> 开启讨论区与弹幕</label>
+                  <label><input type="checkbox" checked> 开启连击点赞</label>
+                  <label><input type="checkbox" checked> 支持预约提醒</label>
+                </div>
+              </div>
+              <div class="form-row">
+                <span class="form-label">观看白名单</span>
+                <div class="form-ctrl">
+                  <input class="form-input" placeholder="输入成员姓名 / 手机号实时搜索添加（嘉宾 / 助教，本场有效）...">
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="drawer-footer">
+            <button class="btn-ghost" onclick="goScreen('scr-list')">取消</button>
+            <button class="btn-blue" onclick="showToast('已保存场次，自动生成流名称与 OBS 推流参数');goScreen('scr-list')">保存</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== Screen C: 直播现场中控台（助教运营控场） ==================== -->
+    <section class="screen" id="scr-ops">
+      <div class="live-manage-layout">
+        <header class="cms-header-bar">
+          <h1 class="header-title">
+            <button class="btn-ghost" style="padding:5px 10px" onclick="goScreen('scr-list')">← 返回列表</button>
+            <span>直播现场中控台 · 2026 自主智能体 Agent 产业落地</span>
+            <span class="mode-badge mode-port">竖屏 9:16 · 直播中</span>
+          </h1>
+          <div class="header-actions">
+            <button class="btn-ghost" onclick="goScreen('scr-replay')">异常处置与回放</button>
+            <button class="btn-red" onclick="showToast('二次确认：强制断开推流并结束本场直播，转入云端录制')">结束直播</button>
+          </div>
+        </header>
+
+        <main class="live-main-container">
+          <div class="ops-grid">
+            <!-- 左列：真实画面监看 + 公告/推卡片 -->
+            <div class="ops-panel">
+              <div class="ops-head"><span>现场监看与流控制</span><span style="color:var(--green-dk);font-size:12px">流健康 · 1.5Mbps</span></div>
+              <div class="ops-body">
+                <div class="monitor-box">
+                  <span class="monitor-pill"><span class="status-dot dot-live"></span>412在线 · 388赞</span>
+                  <div class="monitor-ppt-slot">PPT：多步 Agent 推理成本</div>
+                  <div style="text-align:center;font-size:11px;color:#cbd5e1;margin-bottom:26px">讲师实时画面监看（竖屏分屏）</div>
+                </div>
+                <div style="display:flex;gap:8px">
+                  <button class="btn-ghost" style="flex:1" onclick="showToast('已禁用推流，观众端将展示信号中断提示')">禁用推流</button>
+                  <button class="btn-ghost" style="flex:1" onclick="showToast('已复制低延迟预览链接')">复制监看地址</button>
+                </div>
+
+                <div style="border-top:1px solid var(--line);padding-top:12px">
+                  <div style="font-size:13px;font-weight:700;margin-bottom:8px">置顶公告（同步至三端直播间）</div>
+                  <textarea class="form-textarea" rows="2">本场 PPT 资料与算力测算表已传至配套专栏，欢迎进入研读。</textarea>
+                  <button class="btn-blue" style="width:100%;margin-top:8px" onclick="showToast('置顶公告已广播至全部在线观众')">发布置顶公告</button>
+                </div>
+
+                <div style="border-top:1px solid var(--line);padding-top:12px">
+                  <div style="font-size:13px;font-weight:700;margin-bottom:6px">按需推送卡片（讲解提及时手动触发）</div>
+                  <select class="form-select" style="margin-bottom:8px">
+                    <option>专栏：「AI趋势」解析</option>
+                    <option>课程：宏观市场分析课</option>
+                  </select>
+                  <button class="btn-green" style="width:100%" onclick="showToast('已向观众端弹出 15 秒推荐卡片')">立即推送卡片</button>
+                </div>
+              </div>
+            </div>
+
+            <!-- 中列：实时讨论审核、主讲/助教回复、精选与禁言 -->
+            <div class="ops-panel">
+              <div class="ops-head">
+                <span>讨论区治理（千人并发实时流）</span>
+                <div style="display:flex;gap:6px">
+                  <button class="mod-btn gold">全部 (42)</button>
+                  <button class="mod-btn">已标精选 (2)</button>
+                  <button class="mod-btn">敏感词拦截 (1)</button>
+                </div>
+              </div>
+              <div class="ops-body">
+                <div class="chat-mod-row is-featured" id="msgRow1">
+                  <div class="chat-mod-top">
+                    <span><b>张维</b> <span style="color:#d97706;font-weight:600">· ★ 已精选（讲师口播重点回答）</span></span>
+                    <div class="chat-mod-ops">
+                      <button class="mod-btn gold" onclick="showToast('已取消精选')">取消精选</button>
+                      <button class="mod-btn danger" onclick="document.getElementById('msgRow1').classList.add('is-deleted');showToast('已删除该条评论，全端同步移除')">删评</button>
+                      <button class="mod-btn danger" onclick="showToast('已将 张维 本场禁言（不影响星球发帖）')">禁言</button>
+                    </div>
+                  </div>
+                  <div>多步 Agent 跑一次消耗的 Token 比单轮问答高好多倍，推理卡需求是不是明显被低估了？</div>
+                </div>
+
+                <div class="chat-mod-row" style="background:#ecfdf5;border-color:#a7f3d0">
+                  <div class="chat-mod-top">
+                    <span><span class="mode-badge mode-port" style="margin:0 4px 0 0">主讲</span><b>若琪</b> · 20:08</span>
+                  </div>
+                  <div style="color:#065f46">是的，按实测链路看复杂任务平均会触发 8-15 次内部调用，等会表二会给具体算力弹性测算。</div>
+                </div>
+
+                <div class="chat-mod-row" id="msgRow2">
+                  <div class="chat-mod-top">
+                    <span><b>路人甲882</b> · 20:13</span>
+                    <div class="chat-mod-ops">
+                      <button class="mod-btn" onclick="showToast('已标为精选提问')">标为精选</button>
+                      <button class="mod-btn danger" onclick="document.getElementById('msgRow2').classList.add('is-deleted');showToast('已全端撤回评论')">删评</button>
+                      <button class="mod-btn danger" onclick="showToast('已将 路人甲882 本场禁言')">禁言</button>
+                    </div>
+                  </div>
+                  <div>加微领免费股票代码群 188xxxx...</div>
+                </div>
+              </div>
+              <div style="padding:12px 16px;border-top:1px solid var(--line);display:flex;gap:8px;background:var(--head)">
+                <select class="form-select" style="width:128px"><option>身份：主讲</option><option>身份：官方助教</option></select>
+                <input class="form-input" placeholder="后台代发文字回复至直播间讨论气泡流...">
+                <button class="btn-blue" onclick="showToast('回复已发出并同步至 PC / H5 气泡流')">发送</button>
+              </div>
+            </div>
+
+            <!-- 右列：禁言名单 + 白名单快加 -->
+            <div class="ops-panel">
+              <div class="ops-head"><span>权限与禁言名单</span></div>
+              <div class="ops-body">
+                <div>
+                  <div style="font-size:12.5px;font-weight:700;margin-bottom:8px">本场禁言名单 (1)</div>
+                  <div style="display:flex;justify-content:space-between;align-items:center;padding:8px 10px;background:var(--head);border-radius:6px;font-size:12.5px">
+                    <span>路人甲882</span>
+                    <button class="op-link" style="font-size:12px" onclick="showToast('已解除禁言')">解禁</button>
+                  </div>
+                </div>
+
+                <div style="border-top:1px solid var(--line);padding-top:12px">
+                  <div style="font-size:12.5px;font-weight:700;margin-bottom:8px">临时白名单放行（嘉宾/助教）</div>
+                  <input class="form-input" placeholder="搜昵称/手机号立即放行..." style="margin-bottom:8px">
+                  <div style="font-size:12px;color:var(--sub);line-height:1.6">
+                    当前白名单：陈博(嘉宾)、助教-安安
+                  </div>
+                </div>
+
+                <div style="border-top:1px solid var(--line);padding-top:12px">
+                  <div style="font-size:12.5px;font-weight:700;margin-bottom:6px">实时推流回调日志</div>
+                  <div style="font-size:11.5px;color:var(--sub);line-height:1.7">
+                    19:55:04 [推流回调] OBS 推流成功 → 直播中<br>
+                    19:58:12 [运营操作] 开启讨论区与点赞
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </main>
+      </div>
+    </section>
+
+    <!-- ==================== Screen D: 播后数据汇总统计看板（核心新增） ==================== -->
+    <section class="screen" id="scr-analytics">
+      <div class="live-manage-layout">
+        <header class="cms-header-bar">
+          <h1 class="header-title">
+            <button class="btn-ghost" style="padding:5px 10px" onclick="goScreen('scr-list')">← 返回列表</button>
+            <span>播后数据汇总与单场复盘看板</span>
+          </h1>
+          <div class="header-actions">
+            <select class="filter-select" onchange="showToast('已切换复盘场次数据')">
+              <option>大模型云服务 MaaS（09-26 · 已结束上架）</option>
+              <option>全部 28 场直播总览汇总</option>
+              <option>科技成长股三季报复盘（09-24）</option>
+            </select>
+            <button class="btn-ghost" onclick="showToast('正在导出本场完整复盘报表 (.xlsx)...')">导出复盘报表</button>
+            <button class="btn-blue" onclick="goScreen('scr-replay')">进入回放配置 →</button>
+          </div>
+        </header>
+
+        <main class="live-main-container">
+          <!-- 1. 全生命周期转换漏斗（预约 → 到场 → 有效停留 → 互动 → 回放 → 付费） -->
+          <div>
+            <div class="form-section-title" style="margin-bottom:10px">单场核心转化漏斗（直播 + 回放全周期）</div>
+            <div class="funnel-row num">
+              <div class="funnel-step">
+                <div class="funnel-kicker">① 直播预约人数</div>
+                <div class="funnel-val">498</div>
+                <div class="funnel-rate">已触达提醒 498 人</div>
+              </div>
+              <div class="funnel-step">
+                <div class="funnel-kicker">② 直播实到观看</div>
+                <div class="funnel-val">416</div>
+                <div class="funnel-rate">到场率 83.5%</div>
+              </div>
+              <div class="funnel-step">
+                <div class="funnel-kicker">③ 深度停留(≥15m)</div>
+                <div class="funnel-val">324</div>
+                <div class="funnel-rate">有效留存 77.9% · 均长 54m</div>
+              </div>
+              <div class="funnel-step">
+                <div class="funnel-kicker">④ 互动人数(评/赞)</div>
+                <div class="funnel-val">218</div>
+                <div class="funnel-rate">互动率 52.4% · 142条/386赞</div>
+              </div>
+              <div class="funnel-step">
+                <div class="funnel-kicker">⑤ 播后回放观看</div>
+                <div class="funnel-val">844</div>
+                <div class="funnel-rate">含限免观看 792 人</div>
+              </div>
+              <div class="funnel-step is-hl">
+                <div class="funnel-kicker">⑥ 单场付费购买</div>
+                <div class="funnel-val">36 单</div>
+                <div class="funnel-rate" style="color:var(--green-dk)">实收 ¥1,764（退款 1 笔）</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- 2. 在线人数曲线 + 端/身份分布 -->
+          <div class="charts-two-col">
+            <div class="panel-box">
+              <div class="panel-head-row">
+                <span>直播期间同时在线人数曲线 & 互动热点</span>
+                <span style="font-size:12px;color:var(--sub);font-weight:500">峰值在线：<b class="num" style="color:var(--ink)">382 人</b>（20:42 · 讲到 Token 算力测算表）</span>
+              </div>
+              <svg viewBox="0 0 600 185" style="width:100%;height:185px;display:block">
+                <defs>
+                  <linearGradient id="areaGrad" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stop-color="#10b981" stop-opacity="0.28"/>
+                    <stop offset="100%" stop-color="#10b981" stop-opacity="0.01"/>
+                  </linearGradient>
+                </defs>
+                <!-- 网格线 -->
+                <line x1="40" y1="30" x2="580" y2="30" stroke="#f1f5f9" stroke-width="1"/>
+                <line x1="40" y1="75" x2="580" y2="75" stroke="#f1f5f9" stroke-width="1"/>
+                <line x1="40" y1="120" x2="580" y2="120" stroke="#f1f5f9" stroke-width="1"/>
+                <line x1="40" y1="155" x2="580" y2="155" stroke="#e2e8f0" stroke-width="1"/>
+                <text x="8" y="34" font-size="10" fill="#94a3b8">400</text>
+                <text x="8" y="79" font-size="10" fill="#94a3b8">260</text>
+                <text x="8" y="124" font-size="10" fill="#94a3b8">130</text>
+                <text x="16" y="158" font-size="10" fill="#94a3b8">0</text>
+                <!-- 面积与曲线 -->
+                <path d="M45,132 L110,92 L180,68 L250,42 L315,34 L385,54 L455,64 L525,84 L575,112 L575,155 L45,155 Z" fill="url(#areaGrad)"/>
+                <polyline points="45,132 110,92 180,68 250,42 315,34 385,54 455,64 525,84 575,112" fill="none" stroke="#10b981" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+                <!-- 峰值标记 -->
+                <circle cx="315" cy="34" r="5" fill="#059669" stroke="#fff" stroke-width="2"/>
+                <rect x="255" y="6" width="120" height="20" rx="5" fill="#0f172a"/>
+                <text x="315" y="19" text-anchor="middle" font-size="10" fill="#fff">峰值 382人 (20:42)</text>
+                <!-- X轴时间 -->
+                <text x="45" y="173" font-size="10" fill="#64748b">20:00</text>
+                <text x="170" y="173" font-size="10" fill="#64748b">20:25</text>
+                <text x="302" y="173" font-size="10" fill="#64748b">20:45</text>
+                <text x="442" y="173" font-size="10" fill="#64748b">21:15</text>
+                <text x="550" y="173" font-size="10" fill="#64748b">21:38</text>
+              </svg>
+            </div>
+
+            <div class="panel-box">
+              <div class="panel-head-row"><span>观看终端与用户身份构成（1,260 总人次）</span></div>
+              <div class="dist-bar-wrap num">
+                <div class="dist-item">
+                  <div class="dist-label"><span>移动 H5 / 微信内观看</span><b>64% · 806人</b></div>
+                  <div class="dist-track"><div class="dist-fill" style="width:64%;background:#10b981"></div></div>
+                </div>
+                <div class="dist-item">
+                  <div class="dist-label"><span>电脑 PC Web 端</span><b>25% · 315人</b></div>
+                  <div class="dist-track"><div class="dist-fill" style="width:25%;background:#2563eb"></div></div>
+                </div>
+                <div class="dist-item">
+                  <div class="dist-label"><span>iOS App 端</span><b>11% · 139人</b></div>
+                  <div class="dist-track"><div class="dist-fill" style="width:11%;background:#6366f1"></div></div>
+                </div>
+                <div style="border-top:1px solid var(--line-lt);padding-top:10px;margin-top:2px">
+                  <div class="dist-label"><span>年度/有效会员（免费权益）</span><b>96.2%</b></div>
+                  <div class="dist-label" style="margin-top:4px"><span>单场付费解锁（非会员/过期）</span><b>2.9% · 36人</b></div>
+                  <div class="dist-label" style="margin-top:4px"><span>白名单嘉宾/助教</span><b>0.9% · 11人</b></div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- 3. 明细台账（观看记录 / 预约名单 / 购买订单 切换） -->
+          <div class="panel-box">
+            <div style="display:flex;align-items:center;justify-content:space-between">
+              <div class="sub-tabs" style="margin:0;border:none">
+                <button class="sub-tab active" onclick="switchStatTab(this,'tab-watch')">观看时长明细 (1,260)</button>
+                <button class="sub-tab" onclick="switchStatTab(this,'tab-reserve')">预约到场名单 (498)</button>
+                <button class="sub-tab" onclick="switchStatTab(this,'tab-orders')">回放购买订单 (37)</button>
+              </div>
+              <button class="btn-ghost" style="padding:5px 12px;font-size:12.5px" onclick="showToast('已导出当前台账 CSV 明细')">导出当前明细</button>
+            </div>
+
+            <div id="tab-watch">
+              <table class="records-table" style="min-width:100%">
+                <thead><tr><th>用户昵称</th><th>用户身份</th><th>观看途径</th><th>观看终端</th><th>累计观看时长</th><th>互动(评/赞)</th><th>最近观看时间</th></tr></thead>
+                <tbody>
+                  <tr><td>陈一鸣</td><td>年度会员</td><td>直播 + 回放</td><td>移动 H5</td><td class="num">1小时26分钟</td><td class="num">2评 / 5赞</td><td class="time-cell">09-27 10:15</td></tr>
+                  <tr><td>林若水</td><td>年度会员</td><td>仅直播</td><td>PC Web</td><td class="num">1小时12分钟</td><td class="num">1评 / 12赞</td><td class="time-cell">09-26 21:35</td></tr>
+                  <tr><td>周子昂</td><td>季度会员</td><td>仅回放</td><td>iOS App</td><td class="num">42分钟</td><td class="num">0 / 1赞</td><td class="time-cell">09-27 21:18</td></tr>
+                </tbody>
+              </table>
+            </div>
+
+            <div id="tab-reserve" style="display:none">
+              <table class="records-table" style="min-width:100%">
+                <thead><tr><th>用户昵称</th><th>会员状态</th><th>预约时间</th><th>开播提醒送达</th><th>是否到场看播</th><th>未到场触达</th></tr></thead>
+                <tbody>
+                  <tr><td>陈一鸣</td><td>年度会员</td><td class="time-cell">09-25 14:20</td><td>已送达</td><td><span class="shelf-tag shelf-on">已看直播</span></td><td>—</td></tr>
+                  <tr><td>周子昂</td><td>季度会员</td><td class="time-cell">09-26 11:04</td><td>已送达</td><td><span class="shelf-tag shelf-rec">已补看回放</span></td><td>—</td></tr>
+                  <tr><td>何小风</td><td>普通用户</td><td class="time-cell">09-26 18:10</td><td>已送达</td><td><span class="shelf-tag shelf-pending">未入场</span></td><td><button class="op-link" style="font-size:12px" onclick="showToast('已推送回放上架提醒')">发回放提醒</button></td></tr>
+                </tbody>
+              </table>
+            </div>
+
+            <div id="tab-orders" style="display:none">
+              <table class="records-table" style="min-width:100%">
+                <thead><tr><th>订单号</th><th>购买用户</th><th>购买渠道</th><th>实付金额</th><th>支付时间</th><th>状态与权限</th><th>操作</th></tr></thead>
+                <tbody>
+                  <tr><td class="num">TR202609272015039</td><td>峰哥</td><td>移动 H5</td><td class="num"><b>¥49.00</b></td><td class="time-cell">09-27 20:15</td><td><span class="shelf-tag shelf-on">已支付 · 永久可看</span></td><td><button class="op-link" style="font-size:12px" onclick="showToast('跳转订单中心处理详情')">订单详情</button></td></tr>
+                  <tr><td class="num">TR202609272104118</td><td>森林</td><td>PC Web</td><td class="num">¥49.00</td><td class="time-cell">09-27 21:04</td><td><span class="shelf-tag shelf-fail">已退款 · 权限已收回</span></td><td><button class="op-link sub" style="font-size:12px">退款记录</button></td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </main>
+      </div>
+    </section>
+
+    <!-- ==================== Screen E: 回放录制、异常补救、章节与上架配置 ==================== -->
+    <section class="screen" id="scr-replay">
+      <div class="live-manage-layout">
+        <header class="cms-header-bar">
+          <h1 class="header-title">
+            <button class="btn-ghost" style="padding:5px 10px" onclick="goScreen('scr-list')">← 返回列表</button>
+            <span>回放管理 · 录制状态、异常补录、定价限免与纪要</span>
+          </h1>
+          <div class="header-actions">
+            <button class="btn-ghost" onclick="goScreen('scr-analytics')">查看本场数据复盘</button>
+            <button class="btn-ghost" style="color:#ea580c;border-color:#fed7aa" onclick="showToast('回放已下架：C端列表隐藏，已购用户仍可在已解锁查看')">下架回放</button>
+            <button class="btn-blue" onclick="showToast('回放配置、价格、章节与 Markdown 纪要已保存')">保存并发布</button>
+          </div>
+        </header>
+
+        <main class="live-main-container">
+          <!-- 状态链路 + 异常兜底 -->
+          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px">
+            <div class="replay-flow-steps">
+              <span class="rf-step">1. 下播停流</span><span>→</span>
+              <span class="rf-step">2. 云录制处理中</span><span>→</span>
+              <span class="rf-step">3. 录制就绪 / 待上架</span><span>→</span>
+              <span class="rf-step active">4. 已上架（7天限免计算中）</span>
+            </div>
+            <div style="display:flex;gap:8px">
+              <button class="btn-ghost" style="font-size:12.5px" onclick="showToast('向云点播查询最新录制文件状态：已就绪')">刷新云录制</button>
+              <button class="btn-ghost" style="font-size:12.5px;color:#dc2626;border-color:#fecaca" onclick="showToast('上传本地剪辑版/补录 MP4 → 覆盖原文件且不重置订单与免费期')">上传 MP4 补录 / 替换剪辑版</button>
+            </div>
+          </div>
+
+          <div class="alert-banner alert-warn">
+            <span><b>异常补救说明：</b>若云录制失败或主播现场口误需要后期裁剪，可通过右侧「上传 MP4 补录 / 替换剪辑版」接入云点播转码，**替换视频源不会影响已购用户订单及首次上架免费期**。</span>
+          </div>
+
+          <!-- 左播放器预览 & 右定价上架 -->
+          <div class="replay-grid">
+            <div>
+              <div class="replay-player-box">
+                <span style="font-size:28px">▶</span>
+                <span style="font-size:13px;font-weight:600">回放成片预览（含 PPT+人像合屏）</span>
+                <span style="font-size:11.5px;color:#94a3b8" class="num">时长 01:38:15 · 1080P · 1.18 GB · VOD-15000926</span>
+              </div>
+              <div style="margin-top:14px;border:1px solid var(--line);border-radius:10px;padding:14px">
+                <div class="form-section-title" style="margin-bottom:8px">时间戳章节打点（C 端点击直达跳转）</div>
+                <div class="chapter-row">
+                  <input class="form-input num" value="00:00:00">
+                  <input class="form-input" value="全球利率周期与汇率锚点">
+                  <button class="mod-btn danger">删</button>
+                </div>
+                <div class="chapter-row">
+                  <input class="form-input num" value="00:25:10">
+                  <input class="form-input" value="国内增量政策与行业映射">
+                  <button class="mod-btn danger">删</button>
+                </div>
+                <div class="chapter-row">
+                  <input class="form-input num" value="00:55:00">
+                  <input class="form-input" value="四季度核心持仓结构复盘">
+                  <button class="mod-btn danger">删</button>
+                </div>
+                <button class="btn-ghost" style="width:100%;font-size:12.5px;margin-top:4px" onclick="showToast('新增空白章节时间点')">＋ 新增章节锚点</button>
+              </div>
+            </div>
+
+            <!-- 右侧：上架定价、免费期规则 & 简介 -->
+            <div style="border:1px solid var(--line);border-radius:10px;padding:18px;display:flex;flex-direction:column;gap:14px">
+              <div class="form-section-title" style="margin-bottom:0">上架定价与 7 天会员限免规则</div>
+              <div class="alert-banner alert-ok" style="padding:10px 12px;font-size:12.5px">
+                <span>首次上架：<b>2026-09-26 22:30</b> ｜ 会员限免截止：<b>2026-10-03 22:30</b>（还剩 5 天 · 重新上架不重置）</span>
+              </div>
+
+              <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
+                <div>
+                  <div style="font-size:12.5px;color:var(--sub);margin-bottom:5px">单场购买价（元）<span style="color:#ef4444">*</span></div>
+                  <input class="form-input num" value="49.00">
+                </div>
+                <div>
+                  <div style="font-size:12.5px;color:var(--sub);margin-bottom:5px">划线原价（元）</div>
+                  <input class="form-input num" value="99.00">
+                </div>
+              </div>
+              <div class="form-hint" style="margin-top:-6px">说明：新订单按调整后价格成交；已购用户不受调价或下架影响；iOS App 内自动隐藏购买入口以符合内购规范。</div>
+
+              <div>
+                <div style="font-size:12.5px;color:var(--sub);margin-bottom:5px">配套关联专栏 / 课程</div>
+                <select class="form-select"><option>「美股指标」解析</option><option>「AI趋势」解析</option></select>
+              </div>
+
+              <div>
+                <div style="font-size:12.5px;color:var(--sub);margin-bottom:5px">回放简介（展示在详情与未解锁锁态摘要）</div>
+                <textarea class="form-textarea" rows="3">系统分析了 Token 经济学与推理成本下行曲线，研讨了企业私有化部署和算力调优的最新实操案例。</textarea>
+              </div>
+            </div>
+          </div>
+
+          <!-- Markdown 直播纪要编辑与实时预览 -->
+          <div style="border:1px solid var(--line);border-radius:10px;padding:16px">
+            <div class="form-section-title" style="justify-content:space-between">
+              <span>直播纪要（Markdown 统一格式 · 与 PC/移动端 C 端完全一致）</span>
+              <button class="btn-ghost" style="padding:4px 10px;font-size:12px" onclick="showToast('已插入标准 3 列表格模板')">＋ 插入表格模板</button>
+            </div>
+            <div class="md-split">
+              <textarea class="form-textarea" rows="9" style="font-family:monospace;font-size:12.5px">### 一、本场直播核心议程
+
+1. **Token 经济学与推理算力**：单次推理成本预计下降 70%。
+2. **云厂商 MaaS 转型**：混合云私有化部署成为大客户刚需。
+
+### 二、关键资产观察框架
+
+| 观察维度 | 核心跟踪指标 | 配置应对 |
+| :--- | :--- | :--- |
+| 宏观流动性 | 10Y 美债收益率 | 利率回落期适度提升长久期权重 |
+| 组合防守垫 | 红利低波股息率 | 回撤控制优先于短线博弈 |
+
+> 完整图文纪要仅向会员限免期及单场解锁用户开放。</textarea>
+              <div class="md-preview-box">
+                <b style="font-size:14px">一、本场直播核心议程</b>
+                <p>1. <b>Token 经济学与推理算力</b>：单次推理成本预计下降 70%。<br>2. <b>云厂商 MaaS 转型</b>：混合云私有化部署成为大客户刚需。</p>
+                <b style="font-size:14px;display:block;margin-top:8px">二、关键资产观察框架</b>
+                <table>
+                  <thead><tr><th>观察维度</th><th>核心跟踪指标</th><th>配置应对</th></tr></thead>
+                  <tbody>
+                    <tr><td>宏观流动性</td><td>10Y 美债收益率</td><td>利率回落期适度提升长久期权重</td></tr>
+                    <tr><td>组合防守垫</td><td>红利低波股息率</td><td>回撤控制优先于短线博弈</td></tr>
+                  </tbody>
+                </table>
+                <div style="margin-top:10px;padding:6px 10px;border-left:3px solid #10b981;background:#ecfdf5;color:#065f46;font-size:12px">完整图文纪要仅向会员限免期及单场解锁用户开放。</div>
+              </div>
+            </div>
+          </div>
+        </main>
+      </div>
+    </section>
+
+    <!-- ==================== Screen F: 云直播全局设置 ==================== -->
+    <section class="screen" id="scr-settings">
+      <div class="live-manage-layout">
+        <header class="cms-header-bar">
+          <h1 class="header-title">
+            <button class="btn-ghost" style="padding:5px 10px" onclick="goScreen('scr-list')">← 返回列表</button>
+            <span>全局云直播设置（域名 · 安全脱敏 · 画质标准）</span>
+          </h1>
+          <button class="btn-blue" onclick="showToast('已保存直播设置')">保存设置</button>
+        </header>
+
+        <main class="live-main-container" style="max-width:860px">
+          <div class="alert-banner alert-warn">
+            <span>安全说明：云账号 SecretId / SecretKey 由服务端保管，管理界面仅展示脱敏末 4 位；推流 Key 支持主备双 Key 平滑轮换。</span>
+            <button class="btn-ghost" onclick="showToast('域名 CNAME、HTTPS 证书与回调接口体检全部通过')">一键连通性体检</button>
+          </div>
+
+          <div style="border:1px solid var(--line);border-radius:10px;padding:18px;display:flex;flex-direction:column;gap:14px">
+            <div class="form-section-title" style="margin-bottom:0">域名与鉴权状态（脱敏展示）</div>
+            <div style="display:grid;grid-template-columns:130px 1fr auto;gap:10px;align-items:center;font-size:13.5px">
+              <span style="color:var(--sub)">推流域名</span><b>push.live.wealthplanet.cn</b><span class="shelf-tag shelf-on">CNAME + HTTPS 正常</span>
+              <span style="color:var(--sub)">播放域名</span><b>play.live.wealthplanet.cn</b><span class="shelf-tag shelf-on">防盗链生效中</span>
+              <span style="color:var(--sub)">事件回调地址</span><b>https://api.wealthplanet.cn/cms/live/callback</b><span class="shelf-tag shelf-on">验签通过</span>
+              <span style="color:var(--sub)">推流主 KEY</span><code>••••••••••••••••9a4f</code><button class="btn-ghost" style="padding:4px 10px;font-size:12px" onclick="showToast('新 Key 已生效，旧 Key 保留 24 小时过渡')">轮换主 KEY</button>
+              <span style="color:var(--sub)">播放防盗链 KEY</span><code>••••••••••••••••3c81</code><button class="btn-ghost" style="padding:4px 10px;font-size:12px" onclick="showToast('播放 Key 已重置')">重置</button>
+            </div>
+          </div>
+
+          <div style="border:1px solid var(--line);border-radius:10px;padding:18px">
+            <div class="form-section-title">推流画质标准建议（供 OBS 模板与转码模板对齐）</div>
+            <div class="radio-card-grid cols-3">
+              <div class="choice-card"><div class="choice-title">流畅 540P</div><div class="choice-sub">800 kbps · 15 fps · 弱网</div></div>
+              <div class="choice-card active"><div class="choice-title">标清 720P（推荐）</div><div class="choice-sub">1500 kbps · 25 fps · 兼顾流量</div></div>
+              <div class="choice-card"><div class="choice-title">高清 1080P</div><div class="choice-sub">3000 kbps · 30 fps · K线超清</div></div>
+            </div>
+          </div>
+        </main>
+      </div>
+    </section>
+  </div>
+</div>
+
+<!-- 原型切换菜单 -->
+<nav class="proto-switch">
+  <span class="ps-label">后台原型屏切换（无自研主播端）</span>
+  <button class="ps-btn active" data-scr="scr-list" onclick="goScreen('scr-list')">A · 直播列表与总览</button>
+  <button class="ps-btn" data-scr="scr-create" onclick="goScreen('scr-create')">B · 新建策划(横竖屏/OBS)</button>
+  <button class="ps-btn" data-scr="scr-ops" onclick="goScreen('scr-ops')">C · 现场中控台(助教控场)</button>
+  <button class="ps-btn" data-scr="scr-analytics" onclick="goScreen('scr-analytics')">D · 播后数据汇总统计</button>
+  <button class="ps-btn" data-scr="scr-replay" onclick="goScreen('scr-replay')">E · 回放补录/上架/纪要</button>
+  <button class="ps-btn" data-scr="scr-settings" onclick="goScreen('scr-settings')">F · 云直播设置(安全体检)</button>
+</nav>
+
+<script>
+const TITLES = {
+  'scr-list': '直播管理列表（含总览统计、竖屏标识与异常提醒）',
+  'scr-create': '新建 / 编辑直播（横竖屏策划与 OBS 推流参数）',
+  'scr-ops': '直播现场中控台（助教监看、讨论治理与公告）',
+  'scr-analytics': '播后数据汇总统计看板（转化漏斗、在线曲线与明细台账）',
+  'scr-replay': '回放管理（录制状态、MP4补录、7天限免定价与 Markdown 纪要）',
+  'scr-settings': '全局云直播安全与画质设置'
+};
+
+function goScreen(id){
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+  document.querySelectorAll('.ps-btn').forEach(b => b.classList.toggle('active', b.dataset.scr === id));
+  document.getElementById('crumbTitle').textContent = TITLES[id] || '';
+  window.scrollTo(0, 0);
+}
+
+let toastTimer;
+function showToast(msg){
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.style.display = 'block';
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { el.style.display = 'none'; }, 2400);
+}
+
+function setFormDir(dir){
+  document.getElementById('dir-land').classList.toggle('active', dir === 'land');
+  document.getElementById('dir-port').classList.toggle('active', dir === 'port');
+  const box = document.getElementById('formCoverBox');
+  const txt = document.getElementById('formCoverTxt');
+  const obs = document.getElementById('obsTplHint');
+  box.className = 'upload-box ' + (dir === 'port' ? 'port-box' : 'land-box');
+  txt.innerHTML = dir === 'port' ? '上传竖屏封面<br>建议 9:16 (720×1280)' : '上传横屏封面<br>建议 16:9 (1280×720)';
+  obs.innerHTML = dir === 'port'
+    ? '<b>推荐开播工具：</b>OBS Studio（含「竖屏上PPT下真人」预设场景）'
+    : '<b>推荐开播工具：</b>OBS Studio（含「横屏PPT+画中画」预设场景）';
+}
+
+function switchStatTab(btn, targetId){
+  btn.parentNode.querySelectorAll('.sub-tab').forEach(t => t.classList.remove('active'));
+  btn.classList.add('active');
+  ['tab-watch','tab-reserve','tab-orders'].forEach(id => {
+    document.getElementById(id).style.display = id === targetId ? 'block' : 'none';
+  });
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,722 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>星球直播 · C端 PC 原型</title>
+<style>
+:root{
+  --ink:#0f172a; --body:#1e293b; --sub:#64748b; --mute:#94a3b8;
+  --line:#e2e8f0; --line-lt:#f1f5f9; --head:#f8fafc;
+  --green:#10b981; --green-dk:#059669; --blue:#2b84c7;
+  --page:#f6f6f6;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+body{
+  font-family:'Plus Jakarta Sans',-apple-system,BlinkMacSystemFont,'PingFang SC','Hiragino Sans GB','Microsoft YaHei',sans-serif;
+  background:var(--page); color:var(--body); font-size:14px;
+  padding-top:12px; min-height:100vh;
+}
+button{font-family:inherit;cursor:pointer;border:none;background:none}
+img{display:block}
+.num{font-variant-numeric:tabular-nums}
+
+/* ============ 应用框架 ============ */
+.app-shell{max-width:1500px;margin:0 auto;padding:0 16px}
+.top-nav{
+  height:56px;background:#fff;border-radius:8px;display:flex;align-items:center;
+  justify-content:space-between;padding:0 24px;margin-bottom:12px;
+}
+.brand{display:flex;align-items:center;gap:10px;font-weight:800;font-size:17px;color:var(--ink)}
+.brand-logo{width:28px;height:28px;border-radius:8px;background:linear-gradient(135deg,#10b981,#059669);display:flex;align-items:center;justify-content:center;color:#fff;font-size:13px;font-weight:800}
+.nav-tabs{display:flex;gap:4px}
+.nav-tab{padding:7px 16px;border-radius:8px;font-size:14px;color:var(--sub);font-weight:500}
+.nav-tab.active{background:#f6f6f6;color:var(--ink);font-weight:700}
+.nav-right{display:flex;align-items:center;gap:14px}
+.nav-avatar{width:32px;height:32px;border-radius:50%;background:#eef2f7;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700;color:var(--sub)}
+
+.layout{display:grid;grid-template-columns:200px 1fr;gap:16px;align-items:start}
+.side-rail{background:#fff;border-radius:8px;padding:14px 10px;position:sticky;top:12px}
+.rail-item{display:flex;align-items:center;gap:10px;padding:9px 12px;border-radius:8px;color:var(--sub);font-size:13.5px;font-weight:500;margin-bottom:2px}
+.rail-item.active{background:#f6f6f6;color:var(--ink);font-weight:700}
+.rail-item .dot{width:6px;height:6px;border-radius:50%;background:var(--green);margin-left:auto}
+.rail-group{font-size:11px;color:var(--mute);padding:12px 12px 6px;letter-spacing:.5px}
+
+.main-canvas{background:#fff;border-radius:8px;min-height:calc(100vh - 92px);overflow:hidden}
+
+/* ============ 屏幕切换 ============ */
+.proto-switch{
+  position:fixed;right:18px;bottom:18px;z-index:99;display:flex;flex-direction:column;gap:6px;
+  background:rgba(15,23,42,.92);padding:10px;border-radius:12px;backdrop-filter:blur(10px);
+  box-shadow:0 10px 30px rgba(15,23,42,.3);
+}
+.proto-switch .ps-label{font-size:10px;color:rgba(255,255,255,.55);padding:0 4px 2px;letter-spacing:.5px}
+.ps-btn{color:#fff;font-size:12px;padding:6px 12px;border-radius:7px;text-align:left;white-space:nowrap}
+.ps-btn:hover{background:rgba(255,255,255,.12)}
+.ps-btn.active{background:var(--green);font-weight:700}
+.screen{display:none}
+.screen.active{display:block;animation:fadein .25s ease}
+@keyframes fadein{from{opacity:0}to{opacity:1}}
+
+/* ============ 直播页顶栏 ============ */
+.live-top-bar{
+  position:sticky;top:0;z-index:20;display:flex;align-items:center;gap:16px;
+  padding:15px 36px;background:rgba(255,255,255,.92);backdrop-filter:blur(14px);
+  border-bottom:1px solid var(--line-lt);
+}
+.live-page-title{font-size:18px;font-weight:700;color:var(--ink);letter-spacing:-.3px}
+.top-bar-divider{width:1px;height:13px;background:#cbd5e1}
+.live-page-subtitle{font-size:12.5px;color:var(--sub)}
+.live-content-body{padding:26px 36px 56px;display:flex;flex-direction:column;gap:36px}
+
+/* ============ 主舞台 ============ */
+.spotlight-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:18px;align-items:stretch;min-height:278px}
+.stage-main-card{
+  grid-column:span 2;position:relative;border-radius:12px;overflow:hidden;
+  background:
+    radial-gradient(circle at 90% 10%,rgba(16,185,129,.16),transparent 50%),
+    radial-gradient(circle at 10% 100%,rgba(56,189,248,.08),transparent 46%),
+    linear-gradient(135deg,#1b2838 0%,#1e2f3d 54%,#182534 100%);
+  border:1px solid rgba(15,23,42,.08);
+  box-shadow:0 10px 26px -14px rgba(15,23,42,.28),inset 0 1px 0 rgba(255,255,255,.1);
+  display:grid;grid-template-columns:280px minmax(0,1fr);padding:20px 24px;gap:24px;
+}
+.stage-monitor{position:relative;border-radius:9px;overflow:hidden;background:#0f172a;box-shadow:0 8px 20px -8px rgba(2,6,23,.45);min-height:236px}
+.stage-monitor::after{content:'';position:absolute;inset:0;border-radius:inherit;box-shadow:inset 0 0 0 1px rgba(255,255,255,.16);pointer-events:none;z-index:3}
+.cover{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.cover-1{background:radial-gradient(circle at 70% 30%,rgba(16,185,129,.35),transparent 55%),linear-gradient(140deg,#122032 0%,#1c3a4a 60%,#142a38 100%)}
+.cover-2{background:radial-gradient(circle at 30% 75%,rgba(56,189,248,.28),transparent 50%),linear-gradient(150deg,#101d2e 0%,#22344f 65%,#182a42 100%)}
+.cover-3{background:radial-gradient(circle at 60% 25%,rgba(245,158,11,.22),transparent 50%),linear-gradient(145deg,#141f30 0%,#253648 60%,#17273a 100%)}
+.cover-4{background:radial-gradient(circle at 40% 60%,rgba(99,102,241,.24),transparent 55%),linear-gradient(150deg,#0f1c2c 0%,#1f3050 60%,#152540 100%)}
+.cover-5{background:radial-gradient(circle at 65% 40%,rgba(16,185,129,.2),transparent 50%),linear-gradient(140deg,#111e2e 0%,#20304a 65%,#16263c 100%)}
+.cover-6{background:radial-gradient(circle at 35% 30%,rgba(244,114,182,.18),transparent 50%),linear-gradient(150deg,#121f30 0%,#243a50 60%,#172a40 100%)}
+.cover-mark{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:rgba(255,255,255,.85);font-size:15px;font-weight:700;letter-spacing:1px;text-shadow:0 2px 12px rgba(2,6,23,.5)}
+.vignette{position:absolute;inset:0;background:linear-gradient(180deg,rgba(2,6,23,.34) 0%,rgba(2,6,23,.04) 46%,rgba(2,6,23,.54) 100%);pointer-events:none}
+.hud{
+  position:absolute;top:11px;left:11px;z-index:2;display:inline-flex;align-items:center;gap:6px;
+  padding:4px 10px;border-radius:999px;font-size:11px;font-weight:600;letter-spacing:.2px;
+  background:rgba(15,23,42,.78);border:1px solid rgba(255,255,255,.18);color:#f8fafc;
+  backdrop-filter:blur(10px);
+}
+.hud-dot{width:7px;height:7px;border-radius:50%}
+.hud-dot.live{background:#f43f5e;box-shadow:0 0 0 3px rgba(244,63,94,.25);animation:pulse 1.5s infinite}
+.hud-dot.emerald{background:#10b981}
+.hud-dot.amber{background:#f59e0b}
+.hud-dot.slate{background:#94a3b8}
+@keyframes pulse{0%,100%{transform:scale(1);opacity:1}50%{transform:scale(1.25);opacity:.7}}
+.hud-bottom{position:absolute;left:11px;bottom:11px;z-index:2;font-size:11px;color:rgba(255,255,255,.85);background:rgba(15,23,42,.62);padding:4px 10px;border-radius:999px;border:1px solid rgba(255,255,255,.14);backdrop-filter:blur(8px)}
+.play-glass{
+  position:absolute;inset:0;display:flex;align-items:center;justify-content:center;z-index:2;
+}
+.play-glass-btn{
+  width:46px;height:46px;border-radius:50%;background:rgba(255,255,255,.16);border:1px solid rgba(255,255,255,.32);
+  backdrop-filter:blur(8px);display:flex;align-items:center;justify-content:center;color:#fff;
+}
+.console-info{display:flex;flex-direction:column;justify-content:space-between;min-width:0}
+.console-tag{display:inline-flex;align-items:center;padding:3px 10px;border-radius:999px;font-size:11px;font-weight:600;color:#6ee7b7;background:rgba(16,185,129,.14);border:1px solid rgba(16,185,129,.3);width:fit-content}
+.stage-main-title{font-size:20px;font-weight:700;color:#f8fafc;margin:12px 0 8px;letter-spacing:-.2px;line-height:1.35}
+.stage-main-summary{font-size:13px;color:rgba(255,255,255,.62);line-height:1.65}
+.console-footer{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.speaker{display:flex;align-items:center;gap:8px}
+.speaker-av{width:30px;height:30px;border-radius:50%;display:flex;align-items:center;justify-content:center;color:#fff;font-size:12px;font-weight:700;box-shadow:inset 0 0 0 1px rgba(255,255,255,.3)}
+.speaker-name{font-size:13px;color:#f1f5f9;font-weight:600}
+.btn-stage-cta{
+  display:inline-flex;align-items:center;gap:7px;padding:10px 20px;border-radius:8px;
+  background:var(--green);color:#fff;font-size:13.5px;font-weight:600;box-shadow:0 6px 16px -6px rgba(16,185,129,.55);
+}
+.btn-stage-cta:hover{background:var(--green-dk)}
+/* 排期列 */
+.schedule-col{display:flex;flex-direction:column;gap:10px;min-width:0}
+.schedule-head{display:flex;align-items:center;gap:7px;font-size:13px;font-weight:700;color:var(--ink);padding:2px 0 4px}
+.schedule-card{
+  display:flex;align-items:center;gap:12px;padding:13px 14px;border-radius:10px;background:#f8fafc;
+  border:1px solid var(--line-lt);cursor:pointer;transition:all .15s ease;
+}
+.schedule-card:hover{background:#f1f5f9;border-color:var(--line)}
+.cal-date{display:flex;flex-direction:column;align-items:center;justify-content:center;width:52px;height:52px;border-radius:9px;background:#fff;border:1px solid var(--line);flex-shrink:0}
+.cal-date .md{font-size:15px;font-weight:800;color:var(--ink);line-height:1.15}
+.cal-date .hm{font-size:10.5px;color:var(--sub);margin-top:2px}
+.cal-body{min-width:0;flex:1}
+.cal-title{font-size:13.5px;font-weight:600;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cal-meta{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--sub);margin-top:4px}
+.cal-meta .av{width:16px;height:16px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;color:#fff;font-size:9px;font-weight:700}
+.cal-hint{display:flex;align-items:center;gap:3px;font-size:12px;color:var(--mute);flex-shrink:0}
+
+/* ============ 回放画廊 ============ */
+.gallery-toolbar{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap}
+.gallery-left{display:flex;align-items:center;gap:18px}
+.gallery-title{font-size:16px;font-weight:700;color:var(--ink)}
+.seg-nav{display:flex;align-items:center;gap:2px;background:#f6f6f6;border-radius:9px;padding:3px}
+.seg-btn{display:inline-flex;align-items:center;gap:6px;padding:6px 13px;border-radius:7px;font-size:12.5px;color:var(--sub);font-weight:500}
+.seg-btn.active{background:#fff;color:var(--ink);font-weight:700;box-shadow:0 1px 3px rgba(15,23,42,.08)}
+.seg-count{font-size:11px;background:#e2e8f0;color:var(--sub);padding:1px 6px;border-radius:999px}
+.seg-btn.active .seg-count{background:var(--green);color:#fff}
+.gallery-right{display:flex;align-items:center;gap:10px}
+.clean-select{appearance:none;border:1px solid var(--line);border-radius:8px;padding:8px 32px 8px 13px;font-size:13px;color:var(--body);background:#fff;outline:none;font-family:inherit}
+.clean-search{display:flex;align-items:center;gap:8px;border:1px solid var(--line);border-radius:8px;padding:8px 12px;width:220px;background:#fff}
+.clean-search input{border:none;outline:none;font-size:13px;width:100%;font-family:inherit;color:var(--ink);background:transparent}
+.replay-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:22px}
+.replay-item{cursor:pointer;min-width:0}
+.replay-thumb{position:relative;border-radius:11px;overflow:hidden;aspect-ratio:16/9;background:#0f172a}
+.replay-thumb::after{content:'';position:absolute;inset:0;border-radius:inherit;box-shadow:inset 0 0 0 1px rgba(255,255,255,.12);pointer-events:none;z-index:3}
+.thumb-badge{
+  position:absolute;top:10px;left:10px;z-index:2;display:inline-flex;align-items:center;gap:5px;
+  padding:4px 10px;border-radius:999px;font-size:11px;font-weight:600;
+  background:rgba(15,23,42,.78);border:1px solid rgba(255,255,255,.18);color:#f8fafc;backdrop-filter:blur(10px);
+}
+.thumb-duration{position:absolute;right:10px;bottom:10px;z-index:2;display:inline-flex;align-items:center;gap:4px;padding:3px 8px;border-radius:999px;font-size:10.5px;background:rgba(15,23,42,.72);color:#e2e8f0;backdrop-filter:blur(8px)}
+.thumb-mark{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:rgba(255,255,255,.8);font-size:13px;font-weight:700;letter-spacing:1px}
+.replay-body{padding:11px 2px 0}
+.replay-title{font-size:14px;font-weight:600;color:var(--ink);line-height:1.45;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.replay-meta{display:flex;align-items:center;justify-content:space-between;margin-top:8px}
+.meta-speaker{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--sub);min-width:0}
+.meta-speaker .av{width:18px;height:18px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;color:#fff;font-size:9px;font-weight:700;flex-shrink:0}
+.meta-speaker .nm{font-weight:600;color:#475569;white-space:nowrap}
+.action-pill{
+  display:inline-flex;align-items:center;gap:4px;font-size:12px;font-weight:600;
+  padding:4px 10px;border-radius:999px;flex-shrink:0;
+}
+.action-pill.free{color:var(--green-dk);background:#ecfdf5;border:1px solid #a7f3d0}
+.action-pill.buy{color:#b45309;background:#fffbeb;border:1px solid #fde68a}
+.action-pill.unlocked{color:#475569;background:#f1f5f9;border:1px solid var(--line)}
+
+/* ============ 详情页通用 ============ */
+.detail-nav-bar{display:flex;align-items:center;padding:13px 28px;border-bottom:1px solid var(--line-lt)}
+.btn-back{display:inline-flex;align-items:center;gap:6px;font-size:13.5px;font-weight:600;color:var(--sub);padding:6px 10px;border-radius:7px}
+.btn-back:hover{background:#f6f6f6;color:var(--ink)}
+.detail-grid{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:24px;padding:24px 28px 56px;align-items:start}
+.video-stage{position:relative;border-radius:12px;overflow:hidden;background:#0f172a;aspect-ratio:16/9;box-shadow:0 10px 28px -14px rgba(2,6,23,.4)}
+.video-stage::after{content:'';position:absolute;inset:0;border-radius:inherit;box-shadow:inset 0 0 0 1px rgba(255,255,255,.14);pointer-events:none;z-index:4}
+.article-header{padding:22px 0 20px;margin-bottom:22px;border-bottom:1px solid var(--line-lt)}
+.headline{font-size:21px;font-weight:700;color:var(--ink);line-height:1.4;margin-bottom:14px;letter-spacing:-.2px}
+.author-row{display:flex;align-items:center;gap:12px}
+.author-av{width:38px;height:38px;border-radius:50%;display:flex;align-items:center;justify-content:center;color:#fff;font-size:14px;font-weight:700}
+.author-name{font-size:14px;font-weight:600;color:var(--ink)}
+.author-sub{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--mute);margin-top:2px}
+.section-title{font-size:16px;font-weight:700;color:var(--ink)}
+.summary-quote{margin:14px 0 0;padding:12px 16px;background:#f8fafc;border-left:3px solid var(--ink);font-size:13.5px;color:#334155;line-height:1.7;border-radius:0 6px 6px 0}
+
+/* 侧栏卡 */
+.side-card{background:#fff;border:1px solid var(--line);border-radius:10px;padding:18px;margin-bottom:16px}
+.side-card-label{font-size:12px;font-weight:700;color:var(--mute);letter-spacing:.4px;margin-bottom:12px}
+.access-title{font-size:14.5px;font-weight:700;color:var(--ink)}
+.access-title.is-free{color:var(--green-dk)}
+.access-desc{font-size:12.5px;color:var(--sub);line-height:1.65;margin-top:8px}
+.price-display{display:flex;align-items:baseline;gap:6px;margin:2px 0 10px}
+.price-display .curr{font-size:15px;font-weight:700;color:var(--ink)}
+.price-display .val{font-size:30px;font-weight:800;color:var(--ink);letter-spacing:-.5px}
+.price-display .orig{font-size:13px;color:var(--mute);text-decoration:line-through}
+.btn-side-full{width:100%;padding:10px 16px;border-radius:8px;font-size:13.5px;font-weight:600;text-align:center}
+.btn-green{background:var(--green);color:#fff}
+.btn-green:hover{background:var(--green-dk)}
+.btn-dark{background:#0f172a;color:#fff}
+.btn-dark:hover{background:#1e293b}
+.meta-list{margin-top:14px;border-top:1px solid var(--line-lt);padding-top:6px}
+.meta-row{display:flex;justify-content:space-between;font-size:12.5px;color:var(--sub);padding:7px 0}
+.meta-row b{color:var(--ink);font-weight:600}
+.related-item{padding:10px 0;border-bottom:1px solid var(--line-lt);cursor:pointer}
+.related-item:last-child{border-bottom:none}
+.related-title{font-size:13px;font-weight:600;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.related-meta{font-size:11.5px;color:var(--mute);margin-top:3px}
+
+/* ============ 直播中：播放器 HUD 与控制条 ============ */
+.live-stage-hud{position:absolute;top:12px;left:12px;z-index:5}
+.stage-title-watermark{position:absolute;left:20px;bottom:52px;z-index:2;color:rgba(255,255,255,.92);font-size:17px;font-weight:700;letter-spacing:.3px;text-shadow:0 2px 14px rgba(2,6,23,.6)}
+.live-control-bar{
+  position:absolute;left:0;right:0;bottom:0;z-index:5;display:flex;align-items:center;gap:14px;
+  padding:10px 16px;background:linear-gradient(180deg,transparent,rgba(2,6,23,.72));
+}
+.ctrl-btn{color:rgba(255,255,255,.85);font-size:12.5px;font-weight:600;padding:4px 8px;border-radius:6px}
+.ctrl-btn:hover{background:rgba(255,255,255,.14);color:#fff}
+.ctrl-right{margin-left:auto;display:flex;align-items:center;gap:10px}
+.ctrl-quality{display:inline-flex;align-items:center;gap:4px;color:rgba(255,255,255,.85);font-size:12.5px;font-weight:600;padding:4px 8px;border-radius:6px}
+.live-signal{display:inline-flex;align-items:center;gap:6px;color:#fca5a5;font-size:11.5px;font-weight:600}
+
+/* ============ 直播中：互动区 ============ */
+.interaction-grid{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:24px;padding:0 28px 56px;align-items:start}
+.chat-card{background:#fff;border:1px solid var(--line);border-radius:10px;overflow:hidden;display:flex;flex-direction:column}
+.chat-head{display:flex;align-items:center;justify-content:space-between;padding:13px 18px;border-bottom:1px solid var(--line-lt)}
+.chat-head-title{font-size:14.5px;font-weight:700;color:var(--ink)}
+.online-pill{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:600;color:var(--green-dk);background:#ecfdf5;border:1px solid #a7f3d0;padding:3px 10px;border-radius:999px}
+.chat-list{max-height:360px;overflow-y:auto;padding:6px 0}
+.chat-item{display:flex;gap:10px;padding:9px 18px}
+.chat-item:hover{background:#f8fafc}
+.chat-av{width:30px;height:30px;border-radius:50%;flex-shrink:0;display:flex;align-items:center;justify-content:center;color:#fff;font-size:11px;font-weight:700}
+.chat-body{min-width:0;flex:1}
+.chat-name-row{display:flex;align-items:center;gap:7px}
+.chat-name{font-size:12.5px;font-weight:700;color:var(--sub)}
+.chat-time{font-size:11px;color:var(--mute)}
+.chat-role{font-size:10px;font-weight:700;color:var(--green-dk);background:#ecfdf5;border:1px solid #a7f3d0;padding:0 6px;border-radius:999px}
+.chat-text{font-size:13.5px;color:var(--body);line-height:1.55;margin-top:3px;word-break:break-word}
+.chat-input-bar{display:flex;align-items:center;gap:10px;padding:12px 16px;border-top:1px solid var(--line-lt);background:#f8fafc}
+.chat-input{flex:1;border:1px solid var(--line);border-radius:8px;padding:9px 13px;font-size:13px;outline:none;font-family:inherit;color:var(--ink);background:#fff}
+.chat-send{padding:9px 22px;border-radius:8px;background:var(--green);color:#fff;font-size:13px;font-weight:700}
+.chat-send:hover{background:var(--green-dk)}
+.chat-tip{font-size:11px;color:var(--mute);padding:0 18px 10px;background:#f8fafc}
+/* 点赞卡 */
+.like-card{text-align:center;padding:22px 18px}
+.like-count{font-size:30px;font-weight:800;color:var(--ink);letter-spacing:-.5px}
+.like-label{font-size:12px;color:var(--sub);margin-top:2px}
+.btn-like{
+  width:100%;margin-top:14px;padding:10px;border-radius:8px;font-size:13.5px;font-weight:600;
+  border:1px solid var(--line);color:var(--ink);display:inline-flex;align-items:center;justify-content:center;gap:7px;
+}
+.btn-like:hover{border-color:var(--green);color:var(--green-dk);background:#ecfdf5}
+.btn-like.is-liked{border-color:var(--green);color:var(--green-dk);background:#ecfdf5}
+.like-faces{display:flex;justify-content:center;gap:0;margin-top:12px}
+.like-face{width:24px;height:24px;border-radius:50%;border:2px solid #fff;display:flex;align-items:center;justify-content:center;color:#fff;font-size:9px;font-weight:700;margin-left:-6px}
+
+/* ============ 未解锁回放 ============ */
+.locked-stage{position:relative}
+.locked-editorial{
+  position:absolute;inset:0;z-index:5;display:flex;flex-direction:column;align-items:center;justify-content:center;
+  text-align:center;padding:0 12%;
+  background:radial-gradient(circle at 50% 40%,rgba(2,6,23,.5),rgba(2,6,23,.78));
+}
+.locked-icon{width:44px;height:44px;border-radius:50%;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.24);display:flex;align-items:center;justify-content:center;color:#fff;margin:0 0 14px}
+.locked-title{font-size:16.5px;font-weight:700;color:#fff;margin:0 0 8px}
+.locked-desc{font-size:13px;color:rgba(255,255,255,.72);line-height:1.55;margin:0 0 18px}
+.locked-btns{display:flex;align-items:center;justify-content:center;gap:10px}
+.btn-ghost-light{padding:9px 18px;border-radius:6px;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.24);color:#fff;font-size:13.5px;font-weight:500}
+.btn-solid-green{padding:9px 20px;border-radius:6px;background:var(--green);color:#fff;font-size:13.5px;font-weight:600}
+.btn-solid-green:hover{background:var(--green-dk)}
+.minutes-paywall{margin-top:18px;background:#f8fafc;border:1px dashed #cbd5e1;border-radius:10px;padding:20px;text-align:center}
+.paywall-title{font-size:15px;font-weight:700;color:var(--ink)}
+.paywall-sub{font-size:12.5px;color:var(--sub);margin-top:6px}
+.paywall-btns{display:flex;justify-content:center;gap:10px;margin-top:14px}
+.btn-primary-action{padding:9px 18px;border-radius:7px;background:var(--green);color:#fff;font-size:13px;font-weight:600}
+.btn-dark-action{padding:9px 18px;border-radius:7px;background:#0f172a;color:#fff;font-size:13px;font-weight:600;display:inline-flex;align-items:center;gap:8px}
+.blur{filter:blur(5px);user-select:none;pointer-events:none;opacity:.6}
+
+/* ============ 购买弹窗 ============ */
+.checkout-backdrop{position:fixed;inset:0;z-index:60;background:rgba(15,23,42,.5);backdrop-filter:blur(3px);display:flex;align-items:center;justify-content:center}
+.checkout-dialog{width:400px;background:#fff;border-radius:12px;box-shadow:0 24px 60px rgba(15,23,42,.3);overflow:hidden;animation:pop .22s ease}
+@keyframes pop{from{transform:scale(.96);opacity:0}to{transform:scale(1);opacity:1}}
+.checkout-top{display:flex;align-items:center;justify-content:space-between;padding:16px 20px;border-bottom:1px solid var(--line-lt)}
+.checkout-heading{font-size:15.5px;font-weight:700;color:var(--ink)}
+.btn-close-dialog{color:var(--mute);font-size:15px;padding:4px 6px;border-radius:6px}
+.btn-close-dialog:hover{background:#f1f5f9;color:var(--ink)}
+.checkout-content{padding:18px 20px 20px}
+.checkout-summary{background:#f8fafc;border:1px solid var(--line-lt);border-radius:9px;padding:13px 15px}
+.checkout-item-title{font-size:14px;font-weight:700;color:var(--ink)}
+.checkout-item-sub{font-size:12px;color:var(--mute);margin-top:5px}
+.checkout-price-row{display:flex;align-items:center;justify-content:space-between;margin:16px 2px 4px}
+.price-label{font-size:13px;color:var(--sub)}
+.price-numbers{display:flex;align-items:baseline;gap:8px}
+.orig-strike{font-size:13px;color:var(--mute);text-decoration:line-through}
+.final-amount{font-size:24px;font-weight:800;color:var(--ink)}
+.checkout-rule{font-size:12px;color:var(--mute);line-height:1.65;margin:8px 0 16px}
+.channel-row{display:flex;gap:10px;margin-bottom:16px}
+.channel-option{flex:1;display:flex;align-items:center;justify-content:center;gap:8px;padding:11px;border-radius:9px;border:1.5px solid var(--line);font-size:13.5px;font-weight:600;color:var(--body)}
+.channel-option.selected{border-color:var(--green);color:var(--green-dk);background:#ecfdf5}
+.ch-dot{width:8px;height:8px;border-radius:50%;background:#22c55e}
+.ch-dot.ali{background:#1677ff}
+.btn-dialog-confirm{width:100%;padding:12px;border-radius:9px;background:var(--green);color:#fff;font-size:14px;font-weight:700}
+.btn-dialog-confirm:hover{background:var(--green-dk)}
+</style>
+</head>
+<body>
+
+<div class="app-shell">
+  <!-- 顶栏 -->
+  <header class="top-nav">
+    <div class="brand"><span class="brand-logo">星</span>财富星球</div>
+    <nav class="nav-tabs">
+      <span class="nav-tab">资讯</span><span class="nav-tab">专栏</span><span class="nav-tab active">直播</span><span class="nav-tab">学院</span>
+    </nav>
+    <div class="nav-right"><div class="nav-avatar">峰</div></div>
+  </header>
+
+  <div class="layout">
+    <!-- 左侧栏 -->
+    <aside class="side-rail">
+      <div class="rail-group">星球</div>
+      <div class="rail-item">星球首页</div>
+      <div class="rail-item">我的关注</div>
+      <div class="rail-group">学习</div>
+      <div class="rail-item">深度专栏</div>
+      <div class="rail-item active">直播<span class="dot"></span></div>
+      <div class="rail-item">学院</div>
+      <div class="rail-group">互动</div>
+      <div class="rail-item">我的提问</div>
+      <div class="rail-item">权益中心</div>
+    </aside>
+
+    <!-- ==================== 屏幕 A：直播首页 ==================== -->
+    <main class="main-canvas">
+      <section class="screen active" id="scr-home">
+        <header class="live-top-bar">
+          <h1 class="live-page-title">直播</h1>
+          <span class="top-bar-divider"></span>
+          <span class="live-page-subtitle">实时闭门路演与投研复盘</span>
+        </header>
+        <div class="live-content-body">
+          <!-- 主舞台 + 排期 -->
+          <div class="spotlight-grid">
+            <div class="stage-main-card">
+              <div class="stage-monitor">
+                <div class="cover cover-1"></div>
+                <div class="cover-mark">盘后复盘 · 实时画面</div>
+                <div class="vignette"></div>
+                <div class="hud"><span class="hud-dot live"></span><span>正在直播</span><span>·</span><span class="num">685人在线</span></div>
+                <div class="play-glass"><div class="play-glass-btn">▶</div></div>
+              </div>
+              <div class="console-info">
+                <div>
+                  <span class="console-tag">市场行情</span>
+                  <h2 class="stage-main-title">本周市场复盘：震荡格局下的仓位再平衡</h2>
+                  <p class="stage-main-summary">围绕本周指数走势、板块轮动与北向资金动向进行实时复盘，并给出下周仓位与对冲思路。</p>
+                </div>
+                <div class="console-footer">
+                  <div class="speaker"><span class="speaker-av" style="background:#10b981">志</span><span class="speaker-name">志诚 · 星主</span></div>
+                  <button class="btn-stage-cta">进入直播间 →</button>
+                </div>
+              </div>
+            </div>
+            <div class="schedule-col">
+              <div class="schedule-head">▦ 后续直播排期</div>
+              <div class="schedule-card">
+                <div class="cal-date"><span class="md">12/08</span><span class="hm">20:00</span></div>
+                <div class="cal-body">
+                  <div class="cal-title">板块机会：AI 算力链拆解</div>
+                  <div class="cal-meta"><span class="av" style="background:#6366f1">若</span>若琪 · 板块机会</div>
+                </div>
+                <span class="cal-hint">预告 ›</span>
+              </div>
+              <div class="schedule-card">
+                <div class="cal-date"><span class="md">12/10</span><span class="hm">20:00</span></div>
+                <div class="cal-body">
+                  <div class="cal-title">重点个股：第 15 期</div>
+                  <div class="cal-meta"><span class="av" style="background:#10b981">志</span>志诚 · 重点个股</div>
+                </div>
+                <span class="cal-hint">预告 ›</span>
+              </div>
+              <div class="schedule-card">
+                <div class="cal-date"><span class="md">12/12</span><span class="hm">19:30</span></div>
+                <div class="cal-body">
+                  <div class="cal-title">配置思考：跨年资产检视</div>
+                  <div class="cal-meta"><span class="av" style="background:#6366f1">若</span>若琪 · 配置思考</div>
+                </div>
+                <span class="cal-hint">预告 ›</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- 回放画廊 -->
+          <div class="replay-gallery-section">
+            <div class="gallery-toolbar">
+              <div class="gallery-left">
+                <h2 class="gallery-title">往期回放</h2>
+                <nav class="seg-nav">
+                  <button class="seg-btn active"><span>全部</span><span class="seg-count num">12</span></button>
+                  <button class="seg-btn"><span>7天内限免</span><span class="seg-count num">4</span></button>
+                  <button class="seg-btn"><span>往期单购</span><span class="seg-count num">6</span></button>
+                  <button class="seg-btn"><span>我可观看</span><span class="seg-count num">5</span></button>
+                </nav>
+              </div>
+              <div class="gallery-right">
+                <select class="clean-select"><option>全部分类</option><option>市场行情</option><option>板块机会</option><option>重点个股</option><option>配置思考</option></select>
+                <div class="clean-search"><span style="color:#94a3b8">⌕</span><input placeholder="搜索议题或主讲人"></div>
+              </div>
+            </div>
+
+            <div class="replay-grid" style="margin-top:22px">
+              <article class="replay-item">
+                <div class="replay-thumb">
+                  <div class="cover cover-2"></div><div class="thumb-mark">AI 算力 · 板块推演</div><div class="vignette"></div>
+                  <span class="thumb-badge"><span class="hud-dot emerald"></span>会员限免 · 剩 5 天</span>
+                  <span class="thumb-duration">▶ 1小时42分钟</span>
+                </div>
+                <div class="replay-body">
+                  <h3 class="replay-title">板块机会：AI 算力产业链的确定性环节拆解</h3>
+                  <div class="replay-meta">
+                    <div class="meta-speaker"><span class="av" style="background:#6366f1">若</span><span class="nm">若琪</span><span>· 12-01</span></div>
+                    <span class="action-pill free">免费观看 →</span>
+                  </div>
+                </div>
+              </article>
+              <article class="replay-item">
+                <div class="replay-thumb">
+                  <div class="cover cover-3"></div><div class="thumb-mark">重点个股 · 第 14 期</div><div class="vignette"></div>
+                  <span class="thumb-badge"><span class="hud-dot amber"></span>¥49</span>
+                  <span class="thumb-duration">▶ 1小时38分钟</span>
+                </div>
+                <div class="replay-body">
+                  <h3 class="replay-title">重点个股拆解：第 14 期 · 高端制造出海链</h3>
+                  <div class="replay-meta">
+                    <div class="meta-speaker"><span class="av" style="background:#10b981">志</span><span class="nm">志诚</span><span>· 11-28</span></div>
+                    <button class="action-pill buy">¥49 解锁 →</button>
+                  </div>
+                </div>
+              </article>
+              <article class="replay-item">
+                <div class="replay-thumb">
+                  <div class="cover cover-4"></div><div class="thumb-mark">年末配置 · 再平衡</div><div class="vignette"></div>
+                  <span class="thumb-badge"><span class="hud-dot slate"></span>已解锁</span>
+                  <span class="thumb-duration">▶ 1小时26分钟</span>
+                </div>
+                <div class="replay-body">
+                  <h3 class="replay-title">配置思考：年末资产再平衡的三个动作</h3>
+                  <div class="replay-meta">
+                    <div class="meta-speaker"><span class="av" style="background:#6366f1">若</span><span class="nm">若琪</span><span>· 11-24</span></div>
+                    <span class="action-pill unlocked">已解锁 →</span>
+                  </div>
+                </div>
+              </article>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== 屏幕 B：直播间（直播中） ==================== -->
+      <section class="screen" id="scr-live">
+        <header class="detail-nav-bar"><button class="btn-back">‹ 返回直播</button></header>
+        <div style="padding:24px 28px 0">
+          <div class="detail-grid" style="padding:0">
+            <div>
+              <div class="video-stage live-stage">
+                <div class="cover cover-1"></div>
+                <div class="cover-mark">盘后复盘 · 实时推流画面</div>
+                <div class="vignette"></div>
+                <div class="live-stage-hud hud"><span class="hud-dot live"></span><span>正在直播</span><span>·</span><span class="num">685人在线</span><span>·</span><span class="num">已开播 42 分钟</span></div>
+                <div class="stage-title-watermark">本周市场复盘：震荡格局下的仓位再平衡</div>
+                <div class="live-control-bar">
+                  <button class="ctrl-btn">🔇 静音</button>
+                  <button class="ctrl-btn">标清 720P ▾</button>
+                  <div class="ctrl-right">
+                    <span class="live-signal"><span class="hud-dot live"></span>信号稳定</span>
+                    <button class="ctrl-btn">全屏</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <aside>
+              <div class="side-card">
+                <div class="side-card-label">本场信息</div>
+                <div class="meta-list" style="margin-top:0;border-top:none;padding-top:0">
+                  <div class="meta-row"><span>主讲人</span><b>志诚 · 星主</b></div>
+                  <div class="meta-row"><span>开播时间</span><b class="num">12-06 20:00</b></div>
+                  <div class="meta-row"><span>分类</span><b>市场行情</b></div>
+                  <div class="meta-row"><span>在线人数</span><b class="num">685 人</b></div>
+                  <div class="meta-row"><span>峰值在线</span><b class="num">742 人</b></div>
+                </div>
+              </div>
+              <div class="side-card like-card">
+                <div class="like-count num">1,286</div>
+                <div class="like-label">本场点赞</div>
+                <button class="btn-like">♡ 点赞</button>
+                <div class="like-faces">
+                  <span class="like-face" style="background:#10b981">峰</span>
+                  <span class="like-face" style="background:#6366f1">岚</span>
+                  <span class="like-face" style="background:#f59e0b">森</span>
+                  <span class="like-face" style="background:#ec4899">禾</span>
+                  <span class="like-face" style="background:#64748b">+132</span>
+                </div>
+              </div>
+            </aside>
+          </div>
+
+          <div class="article-header" style="margin-bottom:0;padding-bottom:20px">
+            <h1 class="headline">本周市场复盘：震荡格局下的仓位再平衡</h1>
+            <div class="author-row">
+              <span class="author-av" style="background:#10b981">志</span>
+              <div>
+                <div class="author-name">志诚</div>
+                <div class="author-sub"><span>星主</span><span>·</span><span>开播于 2025-12-06 20:00</span></div>
+              </div>
+            </div>
+            <blockquote class="summary-quote">围绕本周指数走势、板块轮动与北向资金动向进行实时复盘，并给出下周仓位与对冲思路。直播过程中欢迎在讨论区提问，主播会在复盘结束后集中答疑。</blockquote>
+          </div>
+        </div>
+
+        <!-- 直播讨论（仅直播中展示） -->
+        <div class="interaction-grid">
+          <div class="chat-card">
+            <div class="chat-head">
+              <span class="chat-head-title">直播讨论</span>
+              <span class="online-pill"><span class="hud-dot emerald"></span><span class="num">685 人在线</span></span>
+            </div>
+            <div class="chat-list">
+              <div class="chat-item">
+                <span class="chat-av" style="background:#64748b">岚</span>
+                <div class="chat-body">
+                  <div class="chat-name-row"><span class="chat-name">岚姐</span><span class="chat-time num">20:12</span></div>
+                  <div class="chat-text">主播，科创 50 这波回踩到均线附近，是可以开始分批接了吗？</div>
+                </div>
+              </div>
+              <div class="chat-item">
+                <span class="chat-av" style="background:#10b981">志</span>
+                <div class="chat-body">
+                  <div class="chat-name-row"><span class="chat-name">志诚</span><span class="chat-role">星主</span><span class="chat-time num">20:14</span></div>
+                  <div class="chat-text">分批可以，但注意节奏。我刚在 PPT 第 6 页讲了支撑位判断，稍后复盘结束集中说仓位。</div>
+                </div>
+              </div>
+              <div class="chat-item">
+                <span class="chat-av" style="background:#f59e0b">森</span>
+                <div class="chat-body">
+                  <div class="chat-name-row"><span class="chat-name">森林</span><span class="chat-time num">20:15</span></div>
+                  <div class="chat-text">北向今天净流出主要集中在消费吗？</div>
+                </div>
+              </div>
+              <div class="chat-item">
+                <span class="chat-av" style="background:#ec4899">禾</span>
+                <div class="chat-body">
+                  <div class="chat-name-row"><span class="chat-name">禾木</span><span class="chat-time num">20:18</span></div>
+                  <div class="chat-text">期待下周的板块机会直播，算力这期已经看了三遍回放。</div>
+                </div>
+              </div>
+            </div>
+            <div class="chat-input-bar">
+              <input class="chat-input" placeholder="说点什么…（最多 200 字）">
+              <button class="chat-send">发送</button>
+            </div>
+            <div class="chat-tip">评论仅支持文字，直播结束后讨论区停止发送</div>
+          </div>
+          <aside>
+            <div class="side-card">
+              <div class="side-card-label">更多直播预告</div>
+              <div class="related-item">
+                <div class="related-title">板块机会：AI 算力链拆解</div>
+                <div class="related-meta num">若琪 · 12-08 20:00</div>
+              </div>
+              <div class="related-item">
+                <div class="related-title">重点个股：第 15 期</div>
+                <div class="related-meta num">志诚 · 12-10 20:00</div>
+              </div>
+              <div class="related-item">
+                <div class="related-title">配置思考：跨年资产检视</div>
+                <div class="related-meta num">若琪 · 12-12 19:30</div>
+              </div>
+            </div>
+          </aside>
+        </div>
+      </section>
+
+      <!-- ==================== 屏幕 C：回放详情（未解锁，含购买弹窗） ==================== -->
+      <section class="screen" id="scr-replay">
+        <header class="detail-nav-bar"><button class="btn-back">‹ 返回直播</button></header>
+        <div class="detail-grid">
+          <div>
+            <div class="video-stage locked-stage">
+              <div class="cover cover-3"></div>
+              <div class="thumb-mark">重点个股 · 第 14 期</div>
+              <div class="vignette"></div>
+              <div class="locked-editorial">
+                <div class="locked-icon">🔒</div>
+                <h4 class="locked-title">本场回放上架已超 7 天，需单独购买解锁</h4>
+                <p class="locked-desc">直播回放上架 7 天内会员免费，超过 7 天后支持单场购买，解锁后可永久回看视频与完整纪要。</p>
+                <div class="locked-btns">
+                  <button class="btn-ghost-light">开通会员免费看</button>
+                  <button class="btn-solid-green">¥59 单独购买本场</button>
+                </div>
+              </div>
+            </div>
+            <div class="article-header">
+              <h1 class="headline">重点个股拆解：第 14 期 · 高端制造出海链</h1>
+              <div class="author-row">
+                <span class="author-av" style="background:#10b981">志</span>
+                <div>
+                  <div class="author-name">志诚</div>
+                  <div class="author-sub"><span>星主</span><span>·</span><span>录制于 2025-11-28 20:00</span><span>·</span><span>时长 1小时38分钟</span></div>
+                </div>
+              </div>
+            </div>
+            <div class="detail-minutes-section">
+              <h3 class="section-title" style="margin-bottom:14px">会议纪要</h3>
+              <blockquote class="summary-quote">本场聚焦高端制造出海链：工程机械、电网设备与船舶三个方向的订单周期、竞争格局与估值锚，并给出标的跟踪清单。</blockquote>
+              <div style="margin-top:16px;font-size:14px;line-height:1.8;color:var(--body)">
+                <div class="blur">
+                  <p style="font-weight:700;color:var(--ink);margin-bottom:8px">一、出海逻辑的三层驱动</p>
+                  <p>1. 汇率与运价回落改善毛利结构；</p>
+                  <p>2. 新兴市场资本开支进入上行周期；</p>
+                  <p>3. 龙头公司海外产能爬坡带来第二增长曲线。</p>
+                  <p style="font-weight:700;color:var(--ink);margin:12px 0 8px">二、订单验证与跟踪指标</p>
+                  <p>重点关注季度新签订单增速、海外收入占比与预收款变化……</p>
+                </div>
+              </div>
+              <div class="minutes-paywall">
+                <div class="paywall-title">解锁本场完整回放与全部投研纪要</div>
+                <p class="paywall-sub">包含 1小时38分钟 高清录播及完整会议纪要，购买后永久有效</p>
+                <div class="paywall-btns">
+                  <button class="btn-ghost-light" style="color:var(--sub);border-color:var(--line);background:#fff">开通会员免费看</button>
+                  <button class="btn-dark-action">单独购买本场 <span style="opacity:.5">|</span> ¥59</button>
+                </div>
+              </div>
+            </div>
+          </div>
+          <aside>
+            <div class="side-card">
+              <div class="side-card-label">场次权益说明</div>
+              <div class="price-display"><span class="curr">¥</span><span class="val num">59</span><span class="orig num">¥79</span></div>
+              <p class="access-desc">本场回放已上架 8 天（已过 7 天会员免费期），需单独购买解锁。</p>
+              <button class="btn-side-full btn-dark" style="margin-top:12px">立即购买解锁</button>
+              <div class="meta-list">
+                <div class="meta-row"><span>上架时间</span><b class="num">2025-11-28 21:35</b></div>
+                <div class="meta-row"><span>参会人次</span><b class="num">486 人</b></div>
+                <div class="meta-row"><span>已解锁人数</span><b class="num">132 人</b></div>
+              </div>
+            </div>
+            <div class="side-card">
+              <div class="side-card-label">更多往期回放</div>
+              <div class="related-item">
+                <div class="related-title">板块机会：AI 算力产业链拆解</div>
+                <div class="related-meta num">若琪 · 12-01 · 会员限免</div>
+              </div>
+              <div class="related-item">
+                <div class="related-title">配置思考：年末资产再平衡</div>
+                <div class="related-meta num">若琪 · 11-24 · ¥59</div>
+              </div>
+            </div>
+          </aside>
+        </div>
+
+        <!-- 购买弹窗 -->
+        <div class="checkout-backdrop">
+          <div class="checkout-dialog">
+            <div class="checkout-top">
+              <h3 class="checkout-heading">解锁单场直播回放</h3>
+              <button class="btn-close-dialog">✕</button>
+            </div>
+            <div class="checkout-content">
+              <div class="checkout-summary">
+                <div class="checkout-item-title">重点个股拆解：第 14 期 · 高端制造出海链</div>
+                <div class="checkout-item-sub">主讲人：志诚 · 时长：1小时38分钟</div>
+              </div>
+              <div class="checkout-price-row">
+                <span class="price-label">单场解锁价格</span>
+                <div class="price-numbers"><span class="orig-strike">¥79</span><span class="final-amount num">¥59</span></div>
+              </div>
+              <p class="checkout-rule">本场回放上架已满 8 天（超过 7 天会员免费期），单场购买后账号永久有效，包含完整高清回放与核心会议纪要。</p>
+              <div class="channel-row">
+                <button class="channel-option selected"><span class="ch-dot"></span>微信支付</button>
+                <button class="channel-option"><span class="ch-dot ali"></span>支付宝</button>
+              </div>
+              <button class="btn-dialog-confirm">确认支付 ¥59</button>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+</div>
+
+<!-- 原型屏幕切换 -->
+<nav class="proto-switch">
+  <span class="ps-label">原型屏幕切换</span>
+  <button class="ps-btn active" data-scr="scr-home">A · 直播首页</button>
+  <button class="ps-btn" data-scr="scr-live">B · 直播间（含评论点赞）</button>
+  <button class="ps-btn" data-scr="scr-replay">C · 回放详情（未解锁）</button>
+</nav>
+
+<script>
+document.querySelectorAll('.ps-btn').forEach(function(btn){
+  btn.addEventListener('click',function(){
+    document.querySelectorAll('.ps-btn').forEach(function(b){b.classList.remove('active')});
+    btn.classList.add('active');
+    document.querySelectorAll('.screen').forEach(function(s){s.classList.remove('active')});
+    document.getElementById(btn.dataset.scr).classList.add('active');
+    window.scrollTo(0,0);
+  });
+});
+</script>
+</body>
+</html>

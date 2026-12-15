@@ -55,6 +55,30 @@
         "navigationBarTextStyle": "black"
       }
     },
+    {
+      "path": "pages/column/course-detail",
+      "style": {
+        "navigationBarTitleText": "课程详情",
+        "navigationStyle": "custom",
+        "navigationBarBackgroundColor": "#07152b",
+        "navigationBarTextStyle": "white",
+        "backgroundColor": "#ffffff",
+        "backgroundColorTop": "#07152b",
+        "backgroundColorBottom": "#ffffff"
+      }
+    },
+    {
+      "path": "pages/column/live-detail",
+      "style": {
+        "navigationBarTitleText": "直播详情",
+        "navigationStyle": "custom",
+        "navigationBarBackgroundColor": "#07152b",
+        "navigationBarTextStyle": "white",
+        "backgroundColor": "#ffffff",
+        "backgroundColorTop": "#07152b",
+        "backgroundColorBottom": "#ffffff"
+      }
+    },
 
     {
       "path": "pages/activity/index",

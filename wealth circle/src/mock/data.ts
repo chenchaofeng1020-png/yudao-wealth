@@ -885,7 +885,7 @@ export const coursesMock: Course[] = [
     cover: 'https://images.unsplash.com/photo-1506744038136-46273834b3fb?w=800&auto=format&fit=crop&q=80',
     totalDuration: '2小时33分钟',
     lessonsCount: 6,
-    completedLessons: 0,
+    completedLessons: 2,
     level: '初级入门',
     category: 'foundation',
     categoryLabel: '基础与工具',
@@ -893,7 +893,7 @@ export const coursesMock: Course[] = [
     price: 69,
     originPrice: 129,
     priceNote: '免费试看 / ¥69',
-    isPurchased: false,
+    isPurchased: true,
     studentsCount: 1840,
     status: 'published',
     lessons: [
@@ -902,7 +902,7 @@ export const coursesMock: Course[] = [
         title: '第01节：港股打新底层规则与一级半市场生态全景',
         duration: '22:15',
         isFreeTrial: false,
-        completed: false,
+        completed: true,
         moduleTag: '规则',
         summary: '拆解港交所主板上市标准、绿鞋机制（超额配售权）、基石投资者锁定期与红鞋分配原则。'
       },
@@ -911,7 +911,7 @@ export const coursesMock: Course[] = [
         title: '第02节：新股认购全流程实操（招股书、现金申购与孖展融资）',
         duration: '26:40',
         isFreeTrial: false,
-        completed: false,
+        completed: true,
         moduleTag: '流程',
         summary: '从招股启动、截止认购、公布配售结果到富途/辉立暗盘交易与首日挂牌的完整时间轴演练。'
       },
@@ -1207,7 +1207,7 @@ export const coursesMock: Course[] = [
     modules: ['合约', '权利义务', '盈亏图', '常见风险与用途'],
     price: 99,
     originPrice: 199,
-    isPurchased: false,
+    isPurchased: true,
     studentsCount: 1620,
     status: 'published',
     lessons: [
@@ -1659,10 +1659,28 @@ export const tencentMeetingsMock: TencentMeetingRecord[] = [
     title: '【今晚 20:00 直播】全球议息会议推演与四季度核心持仓复盘',
     columnTag: '市场行情',
     columnId: 'col-ai-8',
-    summary: '聚焦汇率走势、美联储降息路径及国内增量政策对A股与港股的核心映射，腾讯会议实时连麦解答星友提问。',
+    summary: '聚焦汇率走势、美联储降息路径及国内增量政策对A股与港股的核心映射，直播间实时互动解答星友提问。',
+    minutesMarkdown: `### 一、本场直播核心议程
+
+1. **全球利率周期与汇率锚点**（20:00 – 20:25）：拆解美联储点阵图预期差、10 年期美债收益率中枢以及离岸人民币汇率波段区间。
+2. **国内增量政策与行业映射**（20:25 – 20:55）：对比财政发力节奏下，顺周期高股息与科技成长两条主线的资金承接力度。
+3. **四季度核心持仓结构复盘**（20:55 – 21:20）：复盘当前组合仓位配比、止盈止损纪律以及跨市场对冲工具的使用边界。
+4. **直播间实时答疑互动**（21:20 – 21:40）：围绕星友在右侧讨论区提出的具体持仓与行业问题集中解答。
+
+### 二、关键资产观察框架
+
+| 观察维度 | 核心跟踪指标 | 四季度配置应对 |
+| :--- | :--- | :--- |
+| 宏观流动性 | 10Y 美债收益率 / 美元指数 | 利率回落期适度提升长久期科技与港股权重 |
+| 国内政策面 | 特别国债发行斜率 / 社融分项 | 重点关注内需修复与设备更新链条现金流改善 |
+| 组合防守垫 | 红利低波股息率与波动率 | 维持底仓安全垫，回撤控制优先于短线博弈 |
+
+> 直播采用腾讯云高清推流，画面延迟控制在 3 秒以内；直播结束后约 30 分钟将在本频道自动上架完整录播与结构化图文纪要。`,
     creator: '老林说宏观',
     creatorTitle: '星主 · 资深宏观对冲基金经理',
     creatorAvatar: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150&auto=format&fit=crop&q=80',
+    guests: [{ name: '陈博', title: '半导体首席分析师' }],
+    pinnedNotice: '本场 PPT 资料与四季度宏观测算表已上传至配套专栏，有问题欢迎在右侧讨论区留言。',
     status: 'live',
     scheduledStartTime: '2026-09-28 20:00',
     actualStartTime: '2026-09-28 19:56',
@@ -1680,6 +1698,7 @@ export const tencentMeetingsMock: TencentMeetingRecord[] = [
     creator: '若琪',
     creatorTitle: '前沿产业顾问',
     creatorAvatar: 'https://images.unsplash.com/photo-1580489944761-15a19d654956?w=150&auto=format&fit=crop&q=80',
+    guests: [{ name: '林致远', title: 'AI 算力架构专家' }],
     status: 'upcoming',
     scheduledStartTime: '2026-09-29 20:00',
     actualStartTime: '——',
@@ -1731,6 +1750,7 @@ export const tencentMeetingsMock: TencentMeetingRecord[] = [
     creator: '若琪',
     creatorTitle: '前沿产业顾问',
     creatorAvatar: 'https://images.unsplash.com/photo-1580489944761-15a19d654956?w=150&auto=format&fit=crop&q=80',
+    guests: [{ name: '林致远', title: 'AI 算力架构专家' }],
     status: 'upcoming',
     scheduledStartTime: '2026-10-08 20:00',
     actualStartTime: '——',

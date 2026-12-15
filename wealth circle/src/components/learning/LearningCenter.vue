@@ -10,30 +10,11 @@
               <line x1="19" y1="12" x2="5" y2="12"></line>
               <polyline points="12 19 5 12 12 5"></polyline>
             </svg>
-            <span>返回课程列表</span>
+            <span>返回课程</span>
           </button>
-          <span class="bread-sep">/</span>
-          <span class="bread-cat">{{ activeCourse.categoryLabel || '体系课程' }}</span>
-          <span class="bread-sep">/</span>
-          <span class="bread-current">{{ activeCourse.title }}</span>
         </div>
 
-        <div class="bread-right num-tabular">
-          <div class="demo-scene-switcher" title="切换预览未购/已购状态下的课程详情页">
-            <span class="scene-dot"></span>
-            <span class="scene-label">状态预览</span>
-            <div class="scene-select-wrap">
-              <select v-model="demoPurchaseMode" class="scene-select">
-                <option value="default_locked">未购初始态</option>
-                <option value="sample_unlocked">已购2门含进度</option>
-                <option value="all_unlocked">全部已购解锁</option>
-              </select>
-              <svg class="select-chevron" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-                <polyline points="6 9 12 15 18 9"></polyline>
-              </svg>
-            </div>
-          </div>
-        </div>
+        <div class="bread-right num-tabular"></div>
       </header>
 
       <!-- 2. 首屏核心信息卡（对标 icourse163 .course-head-container：左 16:9 封面与播放入口 + 右标题/规格/价格/立即购买） -->
@@ -43,30 +24,12 @@
           <div class="mooc-face-img" @click="handleHeroVideoAction">
             <img :src="activeCourse.cover" :alt="activeCourse.title" class="mooc-cover-pic" />
             <div class="mooc-face-overlay"></div>
-
-            <!-- 居中悬浮圆角胶囊按钮（对标 .course-try-play） -->
-            <button class="mooc-try-play-btn">
-              <span class="play-triangle-icon">
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor">
-                  <polygon points="6 4 20 12 6 20 6 4"></polygon>
-                </svg>
-              </span>
-              <span class="try-play-text">
-                {{ isCourseUnlocked(activeCourse) ? '立即观看课程视频' : '查看课程视频目录' }}
-              </span>
-            </button>
-
-            <div class="mooc-face-bottom-meta num-tabular">
-              <span>1080P 高清视频课</span>
-              <span>·</span>
-              <span>共 {{ activeCourse.lessons.length }} 节（{{ activeCourse.totalDuration }}）</span>
-            </div>
           </div>
 
           <!-- 右侧：标题、模块标签、课时规格、价格框与主转化按钮（对标 .c-right） -->
           <div class="mooc-c-right">
             <div class="mooc-title-row">
-              <span class="mooc-level-badge">{{ activeCourse.level }}</span>
+              <span class="mooc-level-badge">{{ activeCourse.categoryLabel }}</span>
               <h1 class="mooc-course-title">{{ activeCourse.title }}</h1>
             </div>
 
@@ -77,7 +40,7 @@
             <!-- 课程规格与模块说明框（对标 #j-course-term） -->
             <div class="mooc-term-panel num-tabular">
               <div class="term-row">
-                <span class="term-label">核心模块</span>
+                <span class="term-label">课程关键词</span>
                 <div class="term-modules-wrap">
                   <span
                     v-for="mod in activeCourse.modules"
@@ -91,7 +54,7 @@
               <div class="term-row">
                 <span class="term-label">课程课时</span>
                 <span class="term-val">
-                  共 {{ activeCourse.lessons.length }} 节系统视频课 · 总时长 {{ activeCourse.totalDuration }} · 购买后永久无限回看
+                  共 {{ activeCourse.lessons.length }} 节 · 总时长 {{ activeCourse.totalDuration }} · 购买后永久无限回看
                 </span>
               </div>
             </div>
@@ -100,11 +63,11 @@
             <div class="mooc-price-join-bar num-tabular">
               <template v-if="isCourseUnlocked(activeCourse)">
                 <div class="unlocked-hero-state">
-                  <div class="unlocked-left-info">
-                    <span class="unlocked-check-pill">✓ 已购买本门课程</span>
-                    <span class="unlocked-progress-text">
-                      当前已学 {{ getCompletedCount(activeCourse) }} / {{ activeCourse.lessons.length }} 节（{{ getProgressPercent(activeCourse) }}%）
+                  <div class="unlocked-info-row">
+                    <span class="unlocked-text-badge">
+                      已购买 · 已学 {{ getCompletedCount(activeCourse) }}/{{ activeCourse.lessons.length }} 节
                     </span>
+                    <span class="join-num-text">已有 {{ activeCourse.studentsCount }} 人学过</span>
                   </div>
 
                   <div class="hero-cta-row">
@@ -114,7 +77,6 @@
                       </svg>
                       <span>立即开始学习</span>
                     </button>
-                    <span class="join-num-text">已有 {{ activeCourse.studentsCount }} 人参加</span>
                   </div>
                 </div>
               </template>
@@ -125,7 +87,7 @@
                     <span class="price-curr">¥</span>
                     <span class="price-main">{{ activeCourse.price }}</span>
                     <span v-if="activeCourse.originPrice" class="price-old">¥{{ activeCourse.originPrice }}</span>
-                    <span class="price-rule-pill">单门课程独立付费 · 永久有效</span>
+                    <span class="join-num-text">已有 {{ activeCourse.studentsCount }} 人学过</span>
                   </div>
 
                   <div class="hero-cta-row">
@@ -135,7 +97,6 @@
                     <button class="btn-mooc-outline" @click="switchToCatalogTab">
                       查看课程目录 ({{ activeCourse.lessons.length }}节)
                     </button>
-                    <span class="join-num-text">已有 {{ activeCourse.studentsCount }} 人参加</span>
                   </div>
                 </div>
               </template>
@@ -149,7 +110,7 @@
         <div class="mooc-intro-grid">
           <!-- 左侧主容器（.u-intro-container） -->
           <div class="mooc-main-container">
-            <!-- 经典下划线 Tab 导航栏（对标 .u-tab-heder：课程介绍 | 课程目录 | 课程评价） -->
+            <!-- 经典下划线 Tab 导航栏（课程介绍 | 课程目录） -->
             <div class="mooc-tab-header">
               <button
                 :class="['mooc-tab-item', { cur: moocDetailTab === 'intro' }]"
@@ -163,15 +124,7 @@
                 @click="moocDetailTab = 'catalog'"
               >
                 <span>课程目录</span>
-                <span class="try-see-tip num-tabular">共{{ activeCourse.lessons.length }}节</span>
-              </button>
-
-              <button
-                :class="['mooc-tab-item', { cur: moocDetailTab === 'reviews' }]"
-                @click="moocDetailTab = 'reviews'"
-              >
-                <span>课程评价</span>
-                <span class="comment-count num-tabular">({{ currentCourseReviews.length }})</span>
+                <span class="tab-count num-tabular">({{ activeCourse.lessons.length }})</span>
               </button>
             </div>
 
@@ -219,21 +172,8 @@
               </p>
             </div>
 
-            <!-- ==================== Tab 2：课程目录（全页唯一的视频小节列表，对标 icourse163 .chapter-box） ==================== -->
+            <!-- ==================== Tab 2：课程目录（极简无框分割列表：去冗余序号/标签/绿胶囊，释放正文阅读宽度） ==================== -->
             <div v-else-if="moocDetailTab === 'catalog'" class="mooc-chapter-box animate-fade-in">
-              <div class="chapter-summary-bar num-tabular">
-                <div class="chapter-summary-left">
-                  <span class="chapter-main-label">《{{ activeCourse.title }}》完整视频课表</span>
-                  <span class="chapter-sub-count">共 {{ activeCourse.lessons.length }} 节高清视频 · 总时长 {{ activeCourse.totalDuration }}</span>
-                </div>
-                <span v-if="isCourseUnlocked(activeCourse)" class="chapter-unlock-status is-open">
-                  ✓ 已解锁全部章节 · 点击任意小节即可播放
-                </span>
-                <span v-else class="chapter-unlock-status is-locked">
-                  🔒 购买本课（¥{{ activeCourse.price }}）后解锁全部视频播放
-                </span>
-              </div>
-
               <div class="chapter-lessons-list">
                 <div
                   v-for="(ls, idx) in activeCourse.lessons"
@@ -242,82 +182,59 @@
                     'chapter-lesson-row',
                     {
                       active: activeLesson?.id === ls.id,
-                      completed: isLessonCompleted(activeCourse, ls)
+                      completed: isLessonCompleted(activeCourse, ls),
+                      locked: !isCourseUnlocked(activeCourse)
                     }
                   ]"
                   @click="handleCatalogLessonClick(ls)"
                 >
-                  <div class="chapter-row-left">
-                    <span class="chapter-ls-num num-tabular">{{ String(idx + 1).padStart(2, '0') }}</span>
-                    <span class="chapter-video-icon">
-                      <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor">
-                        <polygon points="6 4 20 12 6 20 6 4"></polygon>
-                      </svg>
-                    </span>
-                    <div class="chapter-ls-texts">
-                      <div class="chapter-ls-title-line">
-                        <span class="chapter-ls-title">{{ ls.title }}</span>
-                        <span v-if="ls.moduleTag" class="chapter-mod-tag">{{ ls.moduleTag }}</span>
-                      </div>
-                      <p v-if="ls.summary" class="chapter-ls-desc">{{ ls.summary }}</p>
-                    </div>
+                  <span class="chapter-ls-num num-tabular">{{ String(idx + 1).padStart(2, '0') }}</span>
+
+                  <div class="chapter-ls-texts">
+                    <div class="chapter-ls-title">{{ cleanLessonShortTitle(ls.title) }}</div>
+                    <p v-if="ls.summary" class="chapter-ls-desc">
+                      <span>{{ ls.summary }}</span>
+                    </p>
                   </div>
 
                   <div class="chapter-row-right num-tabular">
+                    <span
+                      v-if="isCourseUnlocked(activeCourse) && isLessonCompleted(activeCourse, ls)"
+                      class="chapter-done-mark"
+                      title="已学完"
+                    >
+                      <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
+                        <polyline points="20 6 9 17 4 12"></polyline>
+                      </svg>
+                      <span>已学</span>
+                    </span>
+
                     <span class="chapter-ls-duration">{{ ls.duration }}</span>
+
                     <button
                       v-if="isCourseUnlocked(activeCourse)"
-                      class="btn-chapter-play is-unlocked"
+                      type="button"
+                      class="btn-chapter-circle is-unlocked"
+                      :title="isLessonCompleted(activeCourse, ls) ? '重新播放' : '播放本节'"
+                      :aria-label="isLessonCompleted(activeCourse, ls) ? '重新播放' : '播放本节'"
                     >
-                      <template v-if="isLessonCompleted(activeCourse, ls)">✓ 已学 · 重新播放</template>
-                      <template v-else>▶ 立即播放</template>
+                      <svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor">
+                        <polygon points="6 4 20 12 6 20 6 4"></polygon>
+                      </svg>
                     </button>
                     <button
                       v-else
-                      class="btn-chapter-play is-locked"
+                      type="button"
+                      class="btn-chapter-circle is-locked"
+                      title="购课解锁"
+                      aria-label="购课解锁"
                     >
-                      🔒 购课观看
+                      <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+                        <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
+                        <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
+                      </svg>
                     </button>
                   </div>
-                </div>
-              </div>
-            </div>
-
-            <!-- ==================== Tab 3：课程评价（对标 icourse163 .comment-box） ==================== -->
-            <div v-else-if="moocDetailTab === 'reviews'" class="mooc-comment-box animate-fade-in">
-              <div class="rating-overview-banner num-tabular">
-                <div class="rating-score-left">
-                  <span class="big-score">4.9</span>
-                  <div class="stars-and-label">
-                    <span class="gold-stars">★★★★★</span>
-                    <span class="rating-sub">课程综合评分 · 99% 好评率</span>
-                  </div>
-                </div>
-                <div class="rating-tags-right">
-                  <span class="rating-tag-pill">框架清晰 ({{ Math.round(activeCourse.studentsCount * 0.42) }})</span>
-                  <span class="rating-tag-pill">实操性强 ({{ Math.round(activeCourse.studentsCount * 0.31) }})</span>
-                  <span class="rating-tag-pill">风控到位 ({{ Math.round(activeCourse.studentsCount * 0.19) }})</span>
-                </div>
-              </div>
-
-              <div class="reviews-list-stack">
-                <div
-                  v-for="rev in currentCourseReviews"
-                  :key="rev.id"
-                  class="review-card-item"
-                >
-                  <div class="review-item-top">
-                    <div class="reviewer-info">
-                      <span class="reviewer-avatar">{{ rev.user.slice(0, 1) }}</span>
-                      <span class="reviewer-name">{{ rev.user }}</span>
-                      <span class="reviewer-badge">已购学员</span>
-                    </div>
-                    <div class="review-meta num-tabular">
-                      <span class="review-stars">★★★★★</span>
-                      <span class="review-date">{{ rev.date }}</span>
-                    </div>
-                  </div>
-                  <p class="review-content">{{ rev.content }}</p>
                 </div>
               </div>
             </div>
@@ -345,9 +262,6 @@
               <p class="instructor-bio">
                 {{ currentCourseInstructor.bio }}
               </p>
-              <div class="instructor-tags">
-                <span v-for="tag in currentCourseInstructor.tags" :key="tag">{{ tag }}</span>
-              </div>
             </div>
 
             <!-- 侧栏卡片 2：相关推荐课程 -->
@@ -375,28 +289,39 @@
         </div>
       </section>
 
-      <!-- ==================== 沉浸式视频播放剧场弹窗（点击“立即开始学习”或“课程目录”中的小节时弹出） ==================== -->
-      <transition name="fade">
-        <div
-          v-if="playerModalOpen && activeLesson"
-          class="player-theater-backdrop"
-          @click.self="playerModalOpen = false"
-        >
+      <!-- ==================== 极简视频播放弹窗（纯净 16:9 画布 + 单层控制条 + 轻量选集） ==================== -->
+      <Teleport to="body">
+        <transition name="fade">
+          <div
+            v-if="playerModalOpen && activeLesson"
+            class="player-theater-backdrop"
+            @click.self="closePlayerModal"
+          >
           <div class="player-theater-dialog">
             <header class="theater-top-bar">
               <div class="theater-top-left">
-                <span class="theater-course-badge">{{ activeCourse.title }}</span>
-                <span class="theater-lesson-name">{{ activeLesson.title }}</span>
+                <span class="theater-course-name">{{ activeCourse.title }}</span>
+                <span class="theater-title-sep" aria-hidden="true">/</span>
+                <span class="theater-lesson-name">{{ cleanLessonShortTitle(activeLesson.title) }}</span>
               </div>
-              <button class="btn-close-theater" @click="playerModalOpen = false">
-                ✕ 关闭播放器
+              <button
+                type="button"
+                class="btn-close-theater"
+                title="关闭"
+                aria-label="关闭播放器"
+                @click="closePlayerModal"
+              >
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <line x1="18" y1="6" x2="6" y2="18"></line>
+                  <line x1="6" y1="6" x2="18" y2="18"></line>
+                </svg>
               </button>
             </header>
 
             <div class="theater-body-grid">
-              <!-- 左侧 16:9 高清播放器 -->
+              <!-- 左侧纯净视频舞台 -->
               <div class="theater-video-col">
-                <div class="video-stage-box" style="margin-bottom: 0;">
+                <div ref="theaterStageRef" class="video-stage-box">
                   <div class="player-canvas">
                     <img
                       :src="activeCourse.cover"
@@ -405,22 +330,21 @@
                       :class="{ 'is-playing': isVideoPlaying }"
                     />
 
-                    <div class="player-top-strip">
-                      <div class="playing-lesson-pill">
-                        <span class="wave-bars" :class="{ paused: !isVideoPlaying }">
-                          <i></i><i></i><i></i>
-                        </span>
-                        <span>正在播放 · {{ activeLesson.title }}</span>
-                      </div>
-                      <span class="brand-watermark">财不外露 · 1080P 高清课堂</span>
-                    </div>
-
-                    <div class="player-center-stage" @click="toggleVideoPlay">
-                      <button class="btn-circle-play">
-                        <svg v-if="!isVideoPlaying" width="22" height="22" viewBox="0 0 24 24" fill="currentColor">
+                    <div
+                      class="player-center-stage"
+                      :class="{ 'is-playing': isVideoPlaying }"
+                      @click="toggleVideoPlay"
+                    >
+                      <button
+                        type="button"
+                        class="btn-circle-play"
+                        :title="isVideoPlaying ? '暂停' : '播放'"
+                        :aria-label="isVideoPlaying ? '暂停' : '播放'"
+                      >
+                        <svg v-if="!isVideoPlaying" width="20" height="20" viewBox="0 0 24 24" fill="currentColor" style="transform: translateX(1px);">
                           <polygon points="6 4 20 12 6 20 6 4"></polygon>
                         </svg>
-                        <svg v-else width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
+                        <svg v-else width="18" height="18" viewBox="0 0 24 24" fill="currentColor">
                           <rect x="6" y="4" width="4" height="16" rx="1"></rect>
                           <rect x="14" y="4" width="4" height="16" rx="1"></rect>
                         </svg>
@@ -428,13 +352,31 @@
                     </div>
 
                     <div class="player-control-bar">
-                      <button class="ctrl-icon-btn" @click="toggleVideoPlay">
+                      <button
+                        type="button"
+                        class="ctrl-icon-btn"
+                        :title="isVideoPlaying ? '暂停' : '播放'"
+                        @click="toggleVideoPlay"
+                      >
                         <svg v-if="!isVideoPlaying" width="15" height="15" viewBox="0 0 24 24" fill="currentColor">
                           <polygon points="5 3 19 12 5 21 5 3"></polygon>
                         </svg>
                         <svg v-else width="15" height="15" viewBox="0 0 24 24" fill="currentColor">
                           <rect x="6" y="4" width="4" height="16"></rect>
                           <rect x="14" y="4" width="4" height="16"></rect>
+                        </svg>
+                      </button>
+
+                      <button
+                        type="button"
+                        class="ctrl-icon-btn"
+                        title="下一节"
+                        :disabled="!hasNextLesson"
+                        @click="playNextLesson"
+                      >
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor">
+                          <polygon points="5 4 15 12 5 20 5 4"></polygon>
+                          <rect x="17" y="5" width="2.2" height="14" rx="1"></rect>
                         </svg>
                       </button>
 
@@ -446,77 +388,83 @@
                         <div class="ctrl-timeline-fill" :style="{ width: videoProgress + '%' }"></div>
                       </div>
 
-                      <div class="ctrl-speed-group">
+                      <div class="ctrl-speed-wrap">
                         <button
-                          v-for="sp in [1.0, 1.25, 1.5, 2.0]"
-                          :key="sp"
-                          :class="['speed-btn', { active: playbackSpeed === sp }]"
-                          @click="playbackSpeed = sp"
+                          type="button"
+                          class="speed-toggle-btn num-tabular"
+                          @click.stop="isSpeedMenuOpen = !isSpeedMenuOpen"
                         >
-                          {{ sp }}x
+                          {{ playbackSpeed === 1 ? '倍速' : `${playbackSpeed}x` }}
                         </button>
+                        <div v-if="isSpeedMenuOpen" class="speed-menu-pop">
+                          <button
+                            v-for="sp in [1.0, 1.25, 1.5, 2.0]"
+                            :key="sp"
+                            type="button"
+                            :class="['speed-menu-item num-tabular', { active: playbackSpeed === sp }]"
+                            @click="playbackSpeed = sp; isSpeedMenuOpen = false"
+                          >
+                            {{ sp }}x
+                          </button>
+                        </div>
                       </div>
-                    </div>
-                  </div>
-                </div>
 
-                <div class="theater-bottom-actions num-tabular">
-                  <div class="theater-summary-text">
-                    {{ activeLesson.summary }}
-                  </div>
-                  <div class="theater-btns-right">
-                    <button
-                      class="btn-theater-step"
-                      :disabled="!hasPrevLesson"
-                      @click="playPrevLesson"
-                    >
-                      ← 上一节
-                    </button>
-                    <button
-                      class="btn-theater-step"
-                      :disabled="!hasNextLesson"
-                      @click="playNextLesson"
-                    >
-                      下一节 →
-                    </button>
-                    <button
-                      :class="['btn-mark-complete', { completed: isLessonCompleted(activeCourse, activeLesson) }]"
-                      @click="handleToggleLessonComplete(activeCourse, activeLesson)"
-                    >
-                      ✓ {{ isLessonCompleted(activeCourse, activeLesson) ? '已学完本节' : '标记已学完' }}
-                    </button>
+                      <button
+                        type="button"
+                        class="ctrl-icon-btn"
+                        :title="isFullscreenActive ? '退出全屏' : '全屏'"
+                        @click="togglePlayerFullscreen"
+                      >
+                        <svg v-if="!isFullscreenActive" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                          <path d="M8 3H5a2 2 0 0 0-2 2v3"></path>
+                          <path d="M21 8V5a2 2 0 0 0-2-2h-3"></path>
+                          <path d="M3 16v3a2 2 0 0 0 2 2h3"></path>
+                          <path d="M16 21h3a2 2 0 0 0 2-2v-3"></path>
+                        </svg>
+                        <svg v-else width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                          <polyline points="4 14 10 14 10 20"></polyline>
+                          <polyline points="20 10 14 10 14 4"></polyline>
+                          <line x1="14" y1="10" x2="21" y2="3"></line>
+                          <line x1="3" y1="21" x2="10" y2="14"></line>
+                        </svg>
+                      </button>
+                    </div>
                   </div>
                 </div>
               </div>
 
-              <!-- 右侧选集抽屉 -->
+              <!-- 右侧精简选集栏 -->
               <div class="theater-playlist-col">
                 <div class="theater-playlist-title num-tabular">
-                  <span>视频选集</span>
-                  <span>{{ activeLessonIndex + 1 }} / {{ activeCourse.lessons.length }}</span>
+                  <span>选集</span>
+                  <span class="playlist-counter">{{ activeLessonIndex + 1 }} / {{ activeCourse.lessons.length }}</span>
                 </div>
                 <div class="theater-playlist-scroll">
                   <div
                     v-for="(ls, idx) in activeCourse.lessons"
                     :key="ls.id"
-                    :class="['theater-pl-item', { active: activeLesson?.id === ls.id }]"
+                    :class="[
+                      'theater-pl-item',
+                      {
+                        active: activeLesson?.id === ls.id,
+                        completed: isLessonCompleted(activeCourse, ls)
+                      }
+                    ]"
                     @click="selectLesson(ls)"
                   >
                     <span class="tpl-num num-tabular">{{ String(idx + 1).padStart(2, '0') }}</span>
                     <div class="tpl-main">
                       <div class="tpl-title">{{ cleanLessonShortTitle(ls.title) }}</div>
-                      <div class="tpl-meta num-tabular">
-                        <span>{{ ls.moduleTag }}</span>
-                        <span>{{ ls.duration }}</span>
-                      </div>
                     </div>
+                    <span class="tpl-dur num-tabular">{{ ls.duration }}</span>
                   </div>
                 </div>
               </div>
             </div>
           </div>
-        </div>
-      </transition>
+          </div>
+        </transition>
+      </Teleport>
     </div>
 
     <!-- ==================== 视图 B：系统化课程主画廊 ==================== -->
@@ -525,31 +473,21 @@
       <header class="course-top-bar">
         <div class="top-bar-left">
           <h1 class="course-page-title">课程</h1>
-          <span class="top-bar-divider"></span>
-          <span class="course-page-subtitle">系统化理财与投资分析视频课</span>
-          <span class="course-rule-badge">
-            <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-              <polygon points="23 7 16 12 23 17 23 7"></polygon>
-              <rect x="1" y="5" width="15" height="14" rx="2" ry="2"></rect>
-            </svg>
-            <span>单门课程独立付费 · 购买后永久无限回看</span>
-          </span>
         </div>
 
         <div class="top-bar-right">
-          <div class="demo-scene-switcher" title="切换预览不同购课状态下的页面交互效果">
-            <span class="scene-dot"></span>
-            <span class="scene-label">购课状态预览</span>
-            <div class="scene-select-wrap">
-              <select v-model="demoPurchaseMode" class="scene-select">
-                <option value="default_locked">真实初始态（均需单独购买）</option>
-                <option value="sample_unlocked">演示：已购 2 门（含学习进度）</option>
-                <option value="all_unlocked">演示：已购全部 10 门课程</option>
-              </select>
-              <svg class="select-chevron" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-                <polyline points="6 9 12 15 18 9"></polyline>
-              </svg>
-            </div>
+          <div class="clean-search-wrap topbar-search">
+            <svg class="search-svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <circle cx="11" cy="11" r="8"></circle>
+              <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+            </svg>
+            <input
+              v-model="searchQuery"
+              type="text"
+              class="clean-search-input"
+              placeholder="搜索课程名称"
+            />
+            <button v-if="searchQuery" class="btn-clear-q" @click="searchQuery = ''">✕</button>
           </div>
         </div>
       </header>
@@ -583,8 +521,8 @@
                       <span class="featured-dot"></span>
                       精选推荐
                     </span>
-                    <span class="poster-eyebrow-meta">
-                      {{ currentBannerSlide.course.categoryLabel }} · {{ currentBannerSlide.course.level }} · 共 {{ currentBannerSlide.course.lessons.length }} 节 ({{ currentBannerSlide.course.totalDuration }})
+                    <span v-if="isCourseUnlocked(currentBannerSlide.course)" class="poster-purchased-tag num-tabular">
+                      已购买 · 已学 {{ getCompletedCount(currentBannerSlide.course) }}/{{ currentBannerSlide.course.lessons.length }} 节
                     </span>
                   </div>
 
@@ -606,7 +544,7 @@
                   </div>
                 </div>
 
-                <!-- 底部行动按钮与价格说明 -->
+                <!-- 底部行动按钮 -->
                 <div class="poster-bottom-bar num-tabular">
                   <button class="btn-poster-primary" @click.stop="openCourseClassroom(currentBannerSlide.course)">
                     <span>{{ isCourseUnlocked(currentBannerSlide.course) ? '继续学习课程' : '立即查看详情' }}</span>
@@ -615,20 +553,18 @@
                       <polyline points="12 5 19 12 12 19" />
                     </svg>
                   </button>
-
-                  <div class="poster-price-meta">
-                    <template v-if="isCourseUnlocked(currentBannerSlide.course)">
-                      <span class="poster-unlocked-badge">已解锁全套课程</span>
-                    </template>
-                    <template v-else>
-                      <span class="poster-price-now">¥{{ currentBannerSlide.course.price }}</span>
-                      <span v-if="currentBannerSlide.course.originPrice" class="poster-price-old">
-                        ¥{{ currentBannerSlide.course.originPrice }}
-                      </span>
-                      <span class="poster-trial-badge">第 1 节免费试看</span>
-                    </template>
-                  </div>
                 </div>
+              </div>
+
+              <!-- 右下角轮播切换指示器 -->
+              <div class="poster-dots" @click.stop>
+                <button
+                  v-for="(slide, idx) in featuredBannerSlides"
+                  :key="slide.course.id"
+                  :class="['poster-dot', { active: bannerIndex === idx }]"
+                  :aria-label="`切换到第 ${idx + 1} 个推荐课程`"
+                  @click.stop="goToBannerSlide(idx)"
+                ></button>
               </div>
             </div>
 
@@ -678,36 +614,45 @@
         <section class="course-gallery-section">
           <div class="gallery-toolbar-bar">
             <div class="gallery-toolbar-left">
-              <div class="clean-select-wrap">
-                <select v-model="activeCategory" class="clean-select">
-                  <option value="all">全部课程（{{ publishedCourses.length }}）</option>
-                  <option value="foundation">基础与工具（{{ foundationCount }}）</option>
-                  <option value="market">市场与产业（{{ marketCount }}）</option>
-                  <option value="strategy">组合与风控（{{ strategyCount }}）</option>
-                  <option value="purchased">已购课程（{{ purchasedCount }}）</option>
-                </select>
-                <svg class="clean-select-chevron" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-                  <polyline points="6 9 12 15 18 9"></polyline>
-                </svg>
-              </div>
-            </div>
-
-            <div class="gallery-toolbar-right">
-              <div class="clean-search-wrap">
-                <svg class="search-svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                  <circle cx="11" cy="11" r="8"></circle>
-                  <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
-                </svg>
-                <input
-                  v-model="searchQuery"
-                  type="text"
-                  class="clean-search-input"
-                  placeholder="搜索课程名或知识模块..."
-                />
-                <button v-if="searchQuery" class="btn-clear-q" @click="searchQuery = ''">✕</button>
-              </div>
-            </div>
+            <nav class="category-tabs-nav" aria-label="课程分类">
+              <button
+                type="button"
+                :class="['cat-tab-btn', { active: activeCategory === 'all' }]"
+                @click="activeCategory = 'all'"
+              >
+                全部课程
+              </button>
+              <button
+                type="button"
+                :class="['cat-tab-btn', { active: activeCategory === 'foundation' }]"
+                @click="activeCategory = 'foundation'"
+              >
+                基础与工具
+              </button>
+              <button
+                type="button"
+                :class="['cat-tab-btn', { active: activeCategory === 'market' }]"
+                @click="activeCategory = 'market'"
+              >
+                市场与产业
+              </button>
+              <button
+                type="button"
+                :class="['cat-tab-btn', { active: activeCategory === 'strategy' }]"
+                @click="activeCategory = 'strategy'"
+              >
+                组合与风控
+              </button>
+              <button
+                type="button"
+                :class="['cat-tab-btn', { active: activeCategory === 'purchased' }]"
+                @click="activeCategory = 'purchased'"
+              >
+                已购课程
+              </button>
+            </nav>
           </div>
+        </div>
 
           <!-- 3列精装课程卡片网格 -->
           <div v-if="filteredCourses.length > 0" class="course-catalog-grid">
@@ -722,27 +667,9 @@
                 <img :src="course.cover" :alt="course.title" class="cover-img-fill" />
                 <div class="cover-scrim-overlay"></div>
 
-                <!-- 左上角黑曜石磨砂状态/定价胶囊 -->
-                <span v-if="isCourseUnlocked(course)" class="thumb-frosted-badge num-tabular">
-                  <span class="badge-dot dot-emerald"></span>
-                  <span>已购解锁 · 已学 {{ getCompletedCount(course) }}/{{ course.lessons.length }} 节</span>
-                </span>
-                <span v-else class="thumb-frosted-badge num-tabular">
-                  <span class="badge-dot dot-amber"></span>
-                  <span>{{ course.priceNote ? course.priceNote : `¥${course.price}` }}</span>
-                </span>
-
                 <!-- 右上角体系分类微签 -->
                 <span class="thumb-stage-tag">
-                  {{ course.categoryLabel || course.level }}
-                </span>
-
-                <!-- 右下角视频小节数与总时长 -->
-                <span class="thumb-duration-pill num-tabular">
-                  <svg width="9" height="9" viewBox="0 0 24 24" fill="currentColor">
-                    <polygon points="6 4 20 12 6 20 6 4"></polygon>
-                  </svg>
-                  <span>{{ course.lessons.length }} 节视频 · {{ course.totalDuration }}</span>
+                  {{ course.categoryLabel }}
                 </span>
 
                 <!-- 悬浮磨砂播放按钮 -->
@@ -753,31 +680,14 @@
                     </svg>
                   </div>
                 </div>
-
-                <!-- 已购课程底部内嵌极细学习进度条 -->
-                <div v-if="isCourseUnlocked(course)" class="thumb-bottom-progress">
-                  <div class="thumb-progress-bar" :style="{ width: getProgressPercent(course) + '%' }"></div>
-                </div>
               </div>
 
-              <!-- 卡片内容区（无负责人姓名，聚焦课程体系模块与分节视频预览） -->
+              <!-- 卡片内容区：标题 + 微目录 + 底栏 -->
               <div class="course-card-body">
                 <div class="course-body-top">
                   <h3 class="course-card-title" :title="course.title">
                     「{{ course.title }}」
                   </h3>
-
-                  <!-- 脑图核心知识模块标签矩阵（单行展示，溢出省略） -->
-                  <div v-if="course.modules && course.modules.length" class="course-modules-row">
-                    <span
-                      v-for="mod in course.modules"
-                      :key="mod"
-                      class="module-tag-pill"
-                    >
-                      {{ mod }}
-                    </span>
-                    <span class="module-more-ellipsis" title="更多模块">…</span>
-                  </div>
 
                   <!-- 视频小节微目录预览（前 2 节 + 总节数提示） -->
                   <div class="mini-lessons-box">
@@ -792,7 +702,7 @@
                       <span class="mini-ls-dur num-tabular">{{ ls.duration }}</span>
                     </div>
                     <div class="mini-lessons-more num-tabular">
-                      <span>含全部 {{ course.lessons.length }} 个系统视频小节</span>
+                      <span>共 {{ course.lessons.length }} 节</span>
                       <span>查看目录 →</span>
                     </div>
                   </div>
@@ -803,14 +713,11 @@
                   <div class="footer-left-price">
                     <template v-if="isCourseUnlocked(course)">
                       <span class="unlocked-text-badge">
-                        ✓ 已购买 · 永久有效
+                        已购买 · 已学 {{ getCompletedCount(course) }}/{{ course.lessons.length }} 节
                       </span>
                     </template>
                     <template v-else>
-                      <span class="price-symbol">¥</span>
-                      <span class="price-number">{{ course.price }}</span>
-                      <span v-if="course.originPrice" class="price-origin">¥{{ course.originPrice }}</span>
-                      <span class="learners-count">· {{ course.studentsCount }}人已学</span>
+                      <span class="learners-count">{{ course.studentsCount }}人已学</span>
                     </template>
                   </div>
 
@@ -858,7 +765,7 @@
             <div class="checkout-summary-box">
               <div class="checkout-item-title">「{{ purchasingCourse.title }}」</div>
               <div class="checkout-item-sub num-tabular">
-                <span>{{ purchasingCourse.categoryLabel || purchasingCourse.level }}</span>
+                <span>{{ purchasingCourse.categoryLabel }}</span>
                 <span>·</span>
                 <span>共 {{ purchasingCourse.lessons.length }} 节高清视频课</span>
                 <span>·</span>
@@ -914,7 +821,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, watch, nextTick, onMounted, onUnmounted } from 'vue';
+import { ref, computed, onMounted, onUnmounted } from 'vue';
 import { appState, actions } from '@/stores/community';
 import type { Course, CourseLesson } from '@/types';
 import avatarMark from '@/assets/avatar_mark.png';
@@ -928,40 +835,18 @@ defineProps<{
 
 const pageRootRef = ref<HTMLElement | null>(null);
 
-// 顶部演示状态切换：支持预览「真实初始未购态」、「演示已购2门含进度」、「演示全部已购」
-const demoPurchaseMode = ref<'default_locked' | 'sample_unlocked' | 'all_unlocked'>('default_locked');
-
-// 演示模式下模拟已购的课程 ID 集合
-const sampleUnlockedIds = ['course-hk-ipo', 'course-option-beginner'];
-
-// 判断课程是否已解锁（结合真实购买状态与顶部演示预览切换器）
+// 判断课程是否已解锁（按课程购买状态）
 const isCourseUnlocked = (course: Course): boolean => {
-  if (course.isPurchased) return true;
-  if (demoPurchaseMode.value === 'all_unlocked') return true;
-  if (demoPurchaseMode.value === 'sample_unlocked' && sampleUnlockedIds.includes(course.id)) {
-    return true;
-  }
-  return false;
+  return !!course.isPurchased;
 };
 
 // 判断小节是否已完成
 const isLessonCompleted = (course: Course, lesson: CourseLesson): boolean => {
-  if (lesson.completed) return true;
-  if (demoPurchaseMode.value === 'sample_unlocked' && sampleUnlockedIds.includes(course.id)) {
-    const idx = course.lessons.findIndex(l => l.id === lesson.id);
-    return idx >= 0 && idx < 2;
-  }
-  return false;
+  return !!lesson.completed;
 };
 
 const getCompletedCount = (course: Course): number => {
   return course.lessons.filter(l => isLessonCompleted(course, l)).length;
-};
-
-const getProgressPercent = (course: Course): number => {
-  if (!course.lessons.length) return 0;
-  const done = getCompletedCount(course);
-  return Math.max(8, Math.round((done / course.lessons.length) * 100));
 };
 
 // 已上架课程列表
@@ -1133,46 +1018,17 @@ const resumeBannerAutoPlay = () => {
   startBannerAutoPlay();
 };
 
-// 课程卡片模块标签单行省略：放不下时隐藏尾部标签，以「…」胶囊作为最后一个可见项
-const refreshModuleEllipsis = () => {
-  nextTick(() => {
-    const rows = pageRootRef.value?.querySelectorAll<HTMLElement>('.course-modules-row');
-    if (!rows) return;
-    rows.forEach((row) => {
-      const ellipsis = row.querySelector<HTMLElement>('.module-more-ellipsis');
-      const pills = Array.from(row.querySelectorAll<HTMLElement>('.module-tag-pill'));
-      pills.forEach((p) => { p.style.display = ''; });
-      if (ellipsis) ellipsis.style.display = 'none';
-      if (row.scrollWidth <= row.clientWidth) return; // 一行放得下，全部显示
-      // 从尾部逐个隐藏，直到连同「…」胶囊能在一行内放下
-      while (pills.length && row.scrollWidth > row.clientWidth) {
-        pills.pop()!.style.display = 'none';
-        if (ellipsis) ellipsis.style.display = '';
-      }
-    });
-  });
-};
-
-const onWindowResize = () => {
-  refreshModuleEllipsis();
-};
-
 onMounted(() => {
   startBannerAutoPlay();
-  refreshModuleEllipsis();
-  window.addEventListener('resize', onWindowResize);
+  document.addEventListener('fullscreenchange', syncPlayerFullscreen);
+  document.addEventListener('keydown', handlePlayerKeydown);
 });
 
 onUnmounted(() => {
   stopBannerAutoPlay();
-  window.removeEventListener('resize', onWindowResize);
+  document.removeEventListener('fullscreenchange', syncPlayerFullscreen);
+  document.removeEventListener('keydown', handlePlayerKeydown);
 });
-
-// 分类计数
-const foundationCount = computed(() => publishedCourses.value.filter(c => c.category === 'foundation').length);
-const marketCount = computed(() => publishedCourses.value.filter(c => c.category === 'market').length);
-const strategyCount = computed(() => publishedCourses.value.filter(c => c.category === 'strategy').length);
-const purchasedCount = computed(() => publishedCourses.value.filter(c => isCourseUnlocked(c)).length);
 
 // 筛选与搜索状态
 const activeCategory = ref<'all' | 'foundation' | 'market' | 'strategy' | 'purchased'>('all');
@@ -1211,24 +1067,46 @@ const cleanLessonShortTitle = (raw: string) => {
 // ==================== 内页：课程详情页（对标中国大学MOOC）与独立视频播放弹窗 ====================
 const activeCourse = ref<Course | null>(null);
 
-// 列表筛选或详情页切换后，重新测量模块标签省略态
-watch(filteredCourses, () => {
-  refreshModuleEllipsis();
-});
-
-watch(activeCourse, () => {
-  refreshModuleEllipsis();
-});
-
 const activeLesson = ref<CourseLesson | null>(null);
-const moocDetailTab = ref<'intro' | 'catalog' | 'reviews'>('intro');
+const moocDetailTab = ref<'intro' | 'catalog'>('intro');
 const introSectionRef = ref<HTMLElement | null>(null);
 const playerModalOpen = ref(false);
 
 const isVideoPlaying = ref(true);
 const playbackSpeed = ref(1.0);
+const isSpeedMenuOpen = ref(false);
+const theaterStageRef = ref<HTMLElement | null>(null);
+const isFullscreenActive = ref(false);
 const videoProgress = ref(28);
 const simulatedTime = ref('07:45');
+
+const syncPlayerFullscreen = () => {
+  isFullscreenActive.value = !!document.fullscreenElement;
+};
+
+const closePlayerModal = () => {
+  isSpeedMenuOpen.value = false;
+  playerModalOpen.value = false;
+  if (document.fullscreenElement) {
+    document.exitFullscreen().catch(() => {});
+  }
+};
+
+const handlePlayerKeydown = (e: KeyboardEvent) => {
+  if (e.key === 'Escape' && playerModalOpen.value) {
+    closePlayerModal();
+  }
+};
+
+const togglePlayerFullscreen = () => {
+  const el = theaterStageRef.value;
+  if (!el) return;
+  if (document.fullscreenElement) {
+    document.exitFullscreen();
+  } else if (el.requestFullscreen) {
+    el.requestFullscreen();
+  }
+};
 
 const activeLessonIndex = computed(() => {
   if (!activeCourse.value || !activeLesson.value) return 0;
@@ -1236,19 +1114,9 @@ const activeLessonIndex = computed(() => {
   return idx >= 0 ? idx : 0;
 });
 
-const hasPrevLesson = computed(() => {
-  if (!activeCourse.value) return false;
-  return activeLessonIndex.value > 0;
-});
-
 const hasNextLesson = computed(() => {
   if (!activeCourse.value) return false;
   return activeLessonIndex.value < activeCourse.value.lessons.length - 1;
-});
-
-const prevLessonObj = computed<CourseLesson | null>(() => {
-  if (!activeCourse.value || !hasPrevLesson.value) return null;
-  return activeCourse.value.lessons[activeLessonIndex.value - 1] || null;
 });
 
 const nextLessonObj = computed<CourseLesson | null>(() => {
@@ -1315,14 +1183,9 @@ const handleCatalogLessonClick = (lesson: CourseLesson) => {
 const selectLesson = (lesson: CourseLesson) => {
   activeLesson.value = lesson;
   isVideoPlaying.value = true;
+  isSpeedMenuOpen.value = false;
   videoProgress.value = 15;
   simulatedTime.value = '04:12';
-};
-
-const playPrevLesson = () => {
-  if (prevLessonObj.value) {
-    selectLesson(prevLessonObj.value);
-  }
 };
 
 const playNextLesson = () => {
@@ -1332,6 +1195,7 @@ const playNextLesson = () => {
 };
 
 const toggleVideoPlay = () => {
+  isSpeedMenuOpen.value = false;
   isVideoPlaying.value = !isVideoPlaying.value;
 };
 
@@ -1345,10 +1209,6 @@ const seekProgress = (e: MouseEvent) => {
   const mins = Math.floor((pct / 100) * totalMins);
   const secs = Math.floor(((pct / 100) * totalMins * 60) % 60);
   simulatedTime.value = `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
-};
-
-const handleToggleLessonComplete = (course: Course, lesson: CourseLesson) => {
-  actions.toggleCourseLessonComplete(course.id, lesson.id);
 };
 
 // 提取精炼的模块关键词（去除冗余长句，呈现清爽的视觉卡片副标题）
@@ -1386,50 +1246,6 @@ const jumpToModuleLesson = (moduleName: string) => {
   switchToCatalogTab();
 };
 
-// 课程评价列表（根据当前课程动态生成真实学员评价）
-const currentCourseReviews = computed(() => {
-  const c = activeCourse.value;
-  if (!c) return [];
-  const firstMod = c.modules?.[0] || '核心框架';
-  const secondMod = c.modules?.[1] || '实战拆解';
-  const totalCount = c.lessons.length;
-  return [
-    {
-      id: `${c.id}_rev1`,
-      user: '林*远 · 家族资产配置者',
-      author: '林*远 · 家族资产配置者',
-      initial: '林',
-      avatarBg: 'linear-gradient(135deg, #059669 0%, #10b981 100%)',
-      tag: '已购全套课',
-      date: '2026-09-24',
-      completedCount: totalCount,
-      content: `把《${c.title}》完整刷了两遍，尤其是「${firstMod}」与「${secondMod}」这两章，直接帮我把过去零散的投资碎片串成了完整的决策闭环，非常值得单独入手。`
-    },
-    {
-      id: `${c.id}_rev2`,
-      user: '陈*宇 · 港美股资深交易员',
-      author: '陈*宇 · 港美股资深交易员',
-      initial: '陈',
-      avatarBg: 'linear-gradient(135deg, #0f172a 0%, #334155 100%)',
-      tag: '体系课老学员',
-      date: '2026-09-18',
-      completedCount: totalCount,
-      content: '没有废话和注水内容，每一小节都控制在二十多分钟的高密度精讲，图表和案例拆解极其清晰，做完复盘后再看盘面心态稳了很多。'
-    },
-    {
-      id: `${c.id}_rev3`,
-      user: '苏*宁 · 跨境理财进阶学员',
-      author: '苏*宁 · 跨境理财进阶学员',
-      initial: '苏',
-      avatarBg: 'linear-gradient(135deg, #d97706 0%, #f59e0b 100%)',
-      tag: '完成全部小节',
-      date: '2026-09-11',
-      completedCount: Math.max(1, totalCount - 1),
-      content: `课程目录结构太清晰了！原本担心自己基础不够听不懂，结果从底层逻辑一路讲到实操风控，完全可以按小节循序渐进掌握。`
-    }
-  ];
-});
-
 // 右侧相关体系课程推荐（优先同阶段课程，补足3门）
 const relatedCourses = computed(() => {
   const cur = activeCourse.value;
@@ -1439,58 +1255,55 @@ const relatedCourses = computed(() => {
   return [...sameCat, ...others].slice(0, 3);
 });
 
-// 右侧讲师介绍卡片数据（根据课程方向匹配主讲导师）
-const currentCourseInstructor = computed(() => {
-  const cur = activeCourse.value;
-  if (!cur) {
+// 根据课程方向匹配主讲导师（列表卡片与详情页共用）
+const getInstructorForCourse = (course: Course | null) => {
+  if (!course) {
     return {
       name: 'Mark',
-      badge: '主讲导师',
+      badge: '星主',
       title: '资深宏观与策略分析师 · 12年二级市场投研经验',
       avatar: avatarMark,
-      bio: '曾任头部买方机构海外策略负责人，深耕港美股一级半与二级市场规则，擅长将复杂的金融定价逻辑转化为可落地的实操框架。',
-      tags: ['港美股实操', '体系化投研', '风险控制']
+      bio: '曾任头部买方机构海外策略负责人，深耕港美股一级半与二级市场规则，擅长将复杂的金融定价逻辑转化为可落地的实操框架。'
     };
   }
-  if (cur.id.includes('option') || cur.title.includes('期权')) {
+  if (course.id.includes('option') || course.title.includes('期权')) {
     return {
       name: 'Jerry',
-      badge: '衍生品主讲',
+      badge: '合伙人',
       title: '资深美股期权交易员 · 10年量化与衍生品实战经验',
       avatar: avatarJerry,
-      bio: '长期专注于美股期权定价、希腊字母风险敞口管理与波动率交易策略，擅长用直观盈亏图谱带零基础学员构建稳健衍生品工具箱。',
-      tags: ['美股期权', '波动率策略', '希腊字母风控']
+      bio: '长期专注于美股期权定价、希腊字母风险敞口管理与波动率交易策略，擅长用直观盈亏图谱带零基础学员构建稳健衍生品工具箱。'
     };
   }
-  if (cur.category === 'market') {
+  if (course.category === 'market') {
     return {
       name: 'Mark',
-      badge: '主讲导师',
+      badge: '星主',
       title: '资深宏观与策略分析师 · 12年港美股投研经验',
       avatar: avatarMark,
-      bio: '曾任海外对冲基金高级策略研究员，专注宏观流动性周期、美股财报建模与硬科技产业链跟踪，授课强调数据归因与预期差推演。',
-      tags: ['宏观周期', '美股财报建模', '产业链研究']
+      bio: '曾任海外对冲基金高级策略研究员，专注宏观流动性周期、美股财报建模与硬科技产业链跟踪，授课强调数据归因与预期差推演。'
     };
   }
-  if (cur.category === 'strategy') {
+  if (course.category === 'strategy') {
     return {
       name: 'Rich',
-      badge: '资产配置导师',
+      badge: '嘉宾',
       title: '家族办公室投资总监 · 15年全球多资产配置经验',
       avatar: avatarRich,
-      bio: '深耕全天候大类资产组合构建、尾部风险压力测试与跨境家庭财富架构设计，致力于帮助高净值家庭实现跨周期稳健复利。',
-      tags: ['全天候组合', '尾部风险管理', '跨境财富规划']
+      bio: '深耕全天候大类资产组合构建、尾部风险压力测试与跨境家庭财富架构设计，致力于帮助高净值家庭实现跨周期稳健复利。'
     };
   }
   return {
     name: 'John',
-    badge: '主讲导师',
+    badge: '合伙人',
     title: '资深港美股交易导师 · 11年跨境多资产实战经验',
     avatar: avatarJohn,
-    bio: '熟悉港美股交易制度、打新套利机制与常见金融产品底层结构，擅长拆解各类金融工具的真实收益来源与隐性风险边界。',
-    tags: ['港股打新实操', '金融产品拆解', '交易制度解析']
+    bio: '熟悉港美股交易制度、打新套利机制与常见金融产品底层结构，擅长拆解各类金融工具的真实收益来源与隐性风险边界。'
   };
-});
+};
+
+// 右侧讲师介绍卡片数据
+const currentCourseInstructor = computed(() => getInstructorForCourse(activeCourse.value));
 
 // ==================== 单门课程独立购买收银台 ====================
 const purchasingCourse = ref<Course | null>(null);
@@ -1563,106 +1376,14 @@ const confirmPurchaseCourse = () => {
   letter-spacing: -0.3px;
 }
 
-.top-bar-divider {
-  width: 1px;
-  height: 13px;
-  background: #cbd5e1;
-}
-
-.course-page-subtitle {
-  font-size: 12.5px;
-  color: #64748b;
-  font-weight: 400;
-}
-
-.course-rule-badge {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  padding: 2.5px 10px;
-  border-radius: 999px;
-  background: linear-gradient(135deg, #fffbeb 0%, #fef3c7 100%);
-  border: 1px solid rgba(245, 158, 11, 0.3);
-  color: #92400e;
-  font-size: 11.5px;
-  font-weight: 600;
-  letter-spacing: 0.1px;
-  box-shadow: 0 1px 2px rgba(217, 119, 6, 0.06);
-}
-
-.course-rule-badge svg {
-  color: #d97706;
-  flex-shrink: 0;
-}
-
 .top-bar-right {
   display: flex;
   align-items: center;
   gap: 10px;
 }
 
-.demo-scene-switcher {
-  display: inline-flex;
-  align-items: center;
-  height: 32px;
-  border: 1px solid #e2e8f0;
-  border-radius: 8px;
-  padding: 0 8px 0 11px;
-  background: #f8fafc;
-  box-shadow: inset 0 1px 0 #ffffff, 0 1px 2px rgba(15, 23, 42, 0.03);
-  transition: border-color 0.15s ease, background 0.15s ease;
-}
-
-.demo-scene-switcher:hover {
-  border-color: #cbd5e1;
-  background: #ffffff;
-}
-
-.scene-dot {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: #10b981;
-  margin-right: 7px;
-  flex-shrink: 0;
-}
-
-.scene-label {
-  font-size: 11.5px;
-  font-weight: 500;
-  color: #64748b;
-  margin-right: 6px;
-  padding-right: 6px;
-  border-right: 1px solid #e2e8f0;
-}
-
-.scene-select-wrap {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-}
-
-.scene-select {
-  appearance: none;
-  -webkit-appearance: none;
-  border: none;
-  background: transparent;
-  color: #0f172a;
-  font-size: 12px;
-  font-weight: 600;
-  padding: 2px 18px 2px 2px;
-  cursor: pointer;
-}
-
-.scene-select:focus {
-  box-shadow: none;
-}
-
-.select-chevron {
-  position: absolute;
-  right: 2px;
-  pointer-events: none;
-  color: #64748b;
+.topbar-search {
+  width: 240px;
 }
 
 /* ==================== 主体内容容器 ==================== */
@@ -1782,15 +1503,52 @@ const confirmPurchaseCourse = () => {
   background: #10b981;
 }
 
-.poster-eyebrow-meta {
-  font-size: 12.5px;
-  color: #94a3b8;
-  font-weight: 500;
+/* 已购买课程在「精选推荐」右侧的进度标签 */
+.poster-purchased-tag {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  color: #e2e8f0;
+  font-size: 11.5px;
+  font-weight: 600;
+}
+
+/* 右下角轮播切换指示器（锚定整个海报画布右下角） */
+.poster-dots {
+  position: absolute;
+  right: 18px;
+  bottom: 16px;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.poster-dot {
+  width: 7px;
+  height: 7px;
+  padding: 0;
+  border: none;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.38);
+  cursor: pointer;
+  transition: width 0.25s cubic-bezier(0.16, 1, 0.3, 1), background 0.25s ease;
+}
+
+.poster-dot:hover {
+  background: rgba(255, 255, 255, 0.65);
+}
+
+.poster-dot.active {
+  width: 20px;
+  background: #ffffff;
 }
 
 .poster-main-title {
-  margin: 0;
-  font-size: 26px;
+  margin: 0;  font-size: 26px;
   font-weight: 800;
   color: #ffffff;
   line-height: 1.28;
@@ -1856,41 +1614,6 @@ const confirmPurchaseCourse = () => {
 .btn-poster-primary:hover {
   background: #059669;
   transform: translateY(-1px);
-}
-
-.poster-price-meta {
-  display: flex;
-  align-items: baseline;
-  gap: 8px;
-}
-
-.poster-price-now {
-  font-size: 21px;
-  font-weight: 800;
-  color: #ffffff;
-}
-
-.poster-price-old {
-  font-size: 12.5px;
-  color: #64748b;
-  text-decoration: line-through;
-}
-
-.poster-trial-badge {
-  font-size: 11.5px;
-  font-weight: 600;
-  color: #fcd34d;
-  background: rgba(245, 158, 11, 0.14);
-  border: 1px solid rgba(245, 158, 11, 0.28);
-  padding: 2px 8px;
-  border-radius: 5px;
-  transform: translateY(-2px);
-}
-
-.poster-unlocked-badge {
-  font-size: 12px;
-  font-weight: 600;
-  color: #34d399;
 }
 
 /* 右侧：深色悬浮推荐课程列表切换栏 */
@@ -2065,8 +1788,7 @@ const confirmPurchaseCourse = () => {
 
 /* ==================== 课程画廊工具栏（一体式分段槽 + 筛选搜索） ==================== */
 .course-gallery-section {
-  border-top: 1px solid #f1f5f9;
-  padding-top: 26px;
+  padding-top: 4px;
 }
 
 .gallery-toolbar-bar {
@@ -2074,6 +1796,7 @@ const confirmPurchaseCourse = () => {
   align-items: center;
   justify-content: space-between;
   gap: 16px;
+  border-bottom: 1px solid #e2e8f0;
   margin-bottom: 22px;
   flex-wrap: wrap;
 }
@@ -2085,42 +1808,56 @@ const confirmPurchaseCourse = () => {
   flex-wrap: wrap;
 }
 
-.clean-select-wrap {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-}
-
-.clean-select {
-  appearance: none;
-  -webkit-appearance: none;
-  height: 36px;
-  padding: 0 30px 0 12px;
-  border-radius: 7px;
-  border: 1px solid #e2e8f0;
-  background: #ffffff;
-  color: #334155;
-  font-size: 12.5px;
-  font-weight: 500;
-  cursor: pointer;
-  outline: none;
-}
-
-.clean-select:focus {
-  border-color: #cbd5e1;
-}
-
-.clean-select-chevron {
-  position: absolute;
-  right: 10px;
-  pointer-events: none;
-  color: #64748b;
-}
-
-.gallery-toolbar-right {
+.category-tabs-nav {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 22px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.category-tabs-nav::-webkit-scrollbar {
+  display: none;
+}
+
+.cat-tab-btn {
+  position: relative;
+  padding: 8px 0 11px;
+  border: none;
+  background: transparent;
+  color: #64748b;
+  font-size: 13.5px;
+  font-weight: 500;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: color 0.16s ease;
+}
+
+.cat-tab-btn:hover {
+  color: #0f172a;
+}
+
+.cat-tab-btn.active {
+  color: #0f172a;
+  font-weight: 600;
+}
+
+.cat-tab-btn::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 2px;
+  border-radius: 2px 2px 0 0;
+  background: #10b981;
+  transform: scaleX(0);
+  transform-origin: center;
+  transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.cat-tab-btn.active::after {
+  transform: scaleX(1);
 }
 
 .clean-search-wrap {
@@ -2190,14 +1927,21 @@ const confirmPurchaseCourse = () => {
   height: 100%;
   border-radius: 14px;
   background: #ffffff;
-  border: 1px solid #e2e8f0;
+  border: 1px solid rgba(15, 23, 42, 0.08);
+  box-shadow: 0 2px 8px -4px rgba(15, 23, 42, 0.06);
   overflow: hidden;
   cursor: pointer;
-  transition: border-color 0.22s ease, transform 0.22s ease;
+  transition:
+    border-color 0.24s ease,
+    box-shadow 0.28s cubic-bezier(0.16, 1, 0.3, 1),
+    transform 0.28s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .editorial-course-card:hover {
-  border-color: #cbd5e1;
+  border-color: rgba(15, 23, 42, 0.13);
+  box-shadow:
+    0 14px 28px -12px rgba(15, 23, 42, 0.14),
+    0 4px 10px -4px rgba(15, 23, 42, 0.05);
   transform: translateY(-2px);
 }
 
@@ -2217,10 +1961,10 @@ const confirmPurchaseCourse = () => {
   z-index: 1;
   background: linear-gradient(
     180deg,
-    rgba(15, 23, 42, 0.24) 0%,
-    transparent 36%,
-    transparent 58%,
-    rgba(15, 23, 42, 0.62) 100%
+    rgba(10, 16, 24, 0.22) 0%,
+    transparent 34%,
+    transparent 68%,
+    rgba(10, 16, 24, 0.34) 100%
   );
   pointer-events: none;
 }
@@ -2229,95 +1973,36 @@ const confirmPurchaseCourse = () => {
   width: 100%;
   height: 100%;
   object-fit: cover;
-  transition: transform 0.45s cubic-bezier(0.16, 1, 0.3, 1);
+  transition: transform 0.5s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .editorial-course-card:hover .cover-img-fill {
-  transform: scale(1.045);
+  transform: scale(1.035);
 }
 
-/* 左上角黑曜石磨砂角标 */
-.thumb-frosted-badge {
-  position: absolute;
-  top: 10px;
-  left: 10px;
-  z-index: 2;
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 4px 10px;
-  border-radius: 999px;
-  background: rgba(15, 23, 42, 0.78);
-  border: 1px solid rgba(255, 255, 255, 0.18);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-  color: #f8fafc;
-  font-size: 11px;
-  font-weight: 600;
-  letter-spacing: 0.2px;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.18);
-}
-
-/* 右上角阶段微签 */
+/* 右上角阶段微签（黑曜石磨砂，与整站卡片语汇统一） */
 .thumb-stage-tag {
   position: absolute;
   top: 10px;
   right: 10px;
   z-index: 2;
-  padding: 3px 8px;
-  border-radius: 6px;
-  background: rgba(255, 255, 255, 0.88);
-  backdrop-filter: blur(8px);
-  color: #0f172a;
-  font-size: 10.5px;
-  font-weight: 600;
-}
-
-.badge-dot {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  flex-shrink: 0;
-}
-
-.dot-emerald {
-  background: #34d399;
-  box-shadow: 0 0 6px rgba(52, 211, 153, 0.65);
-}
-
-.dot-amber {
-  background: #fbbf24;
-  box-shadow: 0 0 6px rgba(251, 191, 36, 0.5);
-}
-
-/* 右下角小节数与总时长胶囊 */
-.thumb-duration-pill {
-  position: absolute;
-  bottom: 10px;
-  right: 10px;
-  z-index: 2;
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
   padding: 3px 8.5px;
   border-radius: 6px;
-  background: rgba(15, 23, 42, 0.78);
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  backdrop-filter: blur(8px);
-  color: #f8fafc;
-  font-size: 11px;
-  font-weight: 500;
-}
-
-.thumb-duration-pill svg {
-  opacity: 0.9;
+  background: rgba(12, 18, 26, 0.58);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  backdrop-filter: blur(10px) saturate(130%);
+  -webkit-backdrop-filter: blur(10px) saturate(130%);
+  color: rgba(248, 250, 252, 0.94);
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.015em;
 }
 
 .thumb-play-hover {
   position: absolute;
   inset: 0;
   z-index: 3;
-  background: rgba(15, 23, 42, 0.22);
+  background: rgba(10, 16, 24, 0.22);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -2333,13 +2018,13 @@ const confirmPurchaseCourse = () => {
   width: 44px;
   height: 44px;
   border-radius: 50%;
-  background: rgba(255, 255, 255, 0.95);
+  background: rgba(255, 255, 255, 0.94);
   color: #0f172a;
   display: flex;
   align-items: center;
   justify-content: center;
-  padding-left: 2px;
-  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.28);
+  padding-left: 2.5px;
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.28);
   transform: scale(0.92);
   transition: transform 0.22s cubic-bezier(0.16, 1, 0.3, 1);
 }
@@ -2348,82 +2033,35 @@ const confirmPurchaseCourse = () => {
   transform: scale(1);
 }
 
-.thumb-bottom-progress {
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  height: 3px;
-  background: rgba(255, 255, 255, 0.25);
-  z-index: 4;
-}
-
-.thumb-progress-bar {
-  height: 100%;
-  background: #10b981;
-}
-
 /* 卡片下半部主体 */
 .course-card-body {
   display: flex;
   flex-direction: column;
   flex: 1;
   justify-content: space-between;
-  padding: 16px 18px 15px;
+  padding: 15px 18px 15px;
 }
 
 .course-card-title {
-  font-size: 16px;
+  font-size: 15.5px;
   font-weight: 700;
   color: #0f172a;
   line-height: 1.4;
-  margin: 0 0 10px 0;
-  letter-spacing: -0.2px;
-  transition: color 0.15s ease;
+  margin: 0 0 7px 0;
+  letter-spacing: -0.015em;
+  text-wrap: pretty;
+  transition: color 0.16s ease;
 }
 
 .editorial-course-card:hover .course-card-title {
-  color: #059669;
+  color: #0d7a5f;
 }
 
-/* 脑图核心模块胶囊矩阵（单行，溢出省略） */
-.course-modules-row {
-  display: flex;
-  flex-wrap: nowrap;
-  gap: 5px;
-  margin-bottom: 13px;
-  overflow: hidden;
-}
-
-.module-tag-pill {
-  font-size: 11px;
-  font-weight: 500;
-  color: #475569;
-  background: #f8fafc;
-  border: 1px solid #e2e8f0;
-  padding: 2px 7.5px;
-  border-radius: 5px;
-  line-height: 1.4;
-  flex-shrink: 0;
-}
-
-.module-more-ellipsis {
-  font-size: 11px;
-  font-weight: 500;
-  color: #475569;
-  background: #f8fafc;
-  border: 1px solid #e2e8f0;
-  padding: 2px 7.5px;
-  border-radius: 5px;
-  line-height: 1.4;
-  flex-shrink: 0;
-  display: none;
-}
-
+/* 标题下方轻量署名行（与标题紧贴成组，去黄色块，暖暗金纯字融入） */
 /* 卡片内嵌分节视频微预览 */
 .mini-lessons-box {
-  background: #f8fafc;
-  border: 1px solid #eef2f6;
+  background: #f6f8f8;
+  border: 1px solid rgba(15, 23, 42, 0.06);
   border-radius: 9px;
   padding: 8px 11px;
   margin-bottom: 14px;
@@ -2433,19 +2071,19 @@ const confirmPurchaseCourse = () => {
   display: flex;
   align-items: center;
   gap: 7px;
-  padding: 4px 0;
+  padding: 4.5px 0;
   font-size: 12px;
-  border-bottom: 1px dashed #e2e8f0;
+  border-bottom: 1px dashed rgba(15, 23, 42, 0.08);
 }
 
 .mini-lesson-row:hover .mini-ls-title {
-  color: #059669;
+  color: #0d7a5f;
 }
 
 .mini-ls-num {
   font-size: 10.5px;
   font-weight: 700;
-  color: #10b981;
+  color: #0d7a5f;
   flex-shrink: 0;
 }
 
@@ -2461,7 +2099,7 @@ const confirmPurchaseCourse = () => {
 
 .mini-ls-dur {
   font-size: 11px;
-  color: #94a3b8;
+  color: #8c99ab;
   flex-shrink: 0;
 }
 
@@ -2483,7 +2121,7 @@ const confirmPurchaseCourse = () => {
   gap: 10px;
   margin-top: auto;
   padding-top: 12px;
-  border-top: 1px solid #f1f5f9;
+  border-top: 1px solid rgba(15, 23, 42, 0.06);
 }
 
 .footer-left-price {
@@ -2493,82 +2131,61 @@ const confirmPurchaseCourse = () => {
   min-width: 0;
 }
 
-.price-symbol {
-  font-size: 12.5px;
-  font-weight: 700;
-  color: #0f172a;
-}
-
-.price-number {
-  font-size: 18px;
-  font-weight: 800;
-  color: #0f172a;
-  letter-spacing: -0.3px;
-}
-
-.price-origin {
-  font-size: 11.5px;
-  color: #94a3b8;
-  text-decoration: line-through;
-  margin-left: 3px;
-}
-
 .learners-count {
   font-size: 11.5px;
-  color: #94a3b8;
-  margin-left: 3px;
+  color: #8c99ab;
   white-space: nowrap;
 }
 
 .unlocked-text-badge {
   font-size: 12px;
   font-weight: 600;
-  color: #059669;
+  color: #0d7a5f;
 }
 
 .card-action-pill {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  padding: 4px 10px;
+  padding: 4.5px 10.5px;
   border-radius: 7px;
   font-size: 12px;
   font-weight: 600;
   line-height: 1.4;
-  transition: all 0.18s ease;
+  transition: background-color 0.18s ease, border-color 0.18s ease, color 0.18s ease;
   flex-shrink: 0;
 }
 
 .card-action-pill .pill-arrow {
   font-size: 11px;
-  transition: transform 0.18s cubic-bezier(0.16, 1, 0.3, 1);
+  transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .editorial-course-card:hover .card-action-pill .pill-arrow {
-  transform: translateX(2px);
+  transform: translateX(2.5px);
 }
 
 .card-action-pill.is-free {
-  color: #059669;
-  background: #ecfdf5;
-  border: 1px solid rgba(16, 185, 129, 0.24);
+  color: #0d7a5f;
+  background: rgba(13, 122, 95, 0.08);
+  border: 1px solid rgba(13, 122, 95, 0.16);
 }
 
 .editorial-course-card:hover .card-action-pill.is-free {
-  background: #d1fae5;
+  background: rgba(13, 122, 95, 0.14);
 }
 
 .card-action-pill.is-buy {
   color: #ffffff;
-  background: #0f172a;
-  border: 1px solid #0f172a;
+  background: var(--brand-green, #10b981);
+  border: 1px solid var(--brand-green, #10b981);
   cursor: pointer;
 }
 
 .editorial-course-card:hover .card-action-pill.is-buy,
 .card-action-pill.is-buy:hover {
-  background: #059669;
-  border-color: #059669;
+  background: linear-gradient(90deg, #ff7a45 0%, #ff5226 100%);
+  border-color: transparent;
 }
 
 .clean-empty-state {
@@ -2598,7 +2215,7 @@ const confirmPurchaseCourse = () => {
   display: flex;
   flex-direction: column;
   min-height: 100%;
-  background: #f5f7fa;
+  background: #ffffff;
 }
 
 /* 1. 顶部面包屑导航栏 */
@@ -2644,20 +2261,6 @@ const confirmPurchaseCourse = () => {
   background: #f0fdf7;
 }
 
-.bread-sep {
-  color: #cbd5e1;
-  font-size: 12px;
-}
-
-.bread-cat {
-  color: #64748b;
-}
-
-.bread-current {
-  color: #0f172a;
-  font-weight: 600;
-}
-
 .bread-right {
   display: flex;
   align-items: center;
@@ -2667,7 +2270,6 @@ const confirmPurchaseCourse = () => {
 /* 2. 首屏商品头图信息区（对标 icourse163 .course-head-container：左封面 + 右报名卡） */
 .mooc-hero-section {
   background: #ffffff;
-  border-bottom: 1px solid #ebedf0;
   padding: 28px 36px 32px;
 }
 
@@ -2714,71 +2316,6 @@ const confirmPurchaseCourse = () => {
     rgba(15, 23, 42, 0.82) 100%
   );
   z-index: 1;
-}
-
-/* 居中半透明胶囊按钮（对标中国大学MOOC .course-try-play） */
-.mooc-try-play-btn {
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  transform: translate(-50%, -50%);
-  z-index: 2;
-  display: inline-flex;
-  align-items: center;
-  gap: 10px;
-  height: 46px;
-  padding: 0 22px 0 9px;
-  border-radius: 999px;
-  background: rgba(15, 23, 42, 0.74);
-  backdrop-filter: blur(8px);
-  border: 1px solid rgba(255, 255, 255, 0.28);
-  color: #ffffff;
-  font-size: 14px;
-  font-weight: 600;
-  white-space: nowrap;
-  cursor: pointer;
-  transition: all 0.2s ease;
-}
-
-.mooc-face-img:hover .mooc-try-play-btn {
-  background: rgba(0, 168, 107, 0.92);
-  border-color: rgba(255, 255, 255, 0.5);
-  transform: translate(-50%, calc(-50% - 2px));
-}
-
-.play-triangle-icon {
-  width: 30px;
-  height: 30px;
-  border-radius: 50%;
-  background: #00cc7e;
-  color: #ffffff;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-}
-
-.mooc-face-img:hover .play-triangle-icon {
-  background: #ffffff;
-  color: #00a86b;
-}
-
-.try-play-text {
-  letter-spacing: 0.2px;
-}
-
-.mooc-face-bottom-meta {
-  position: absolute;
-  left: 16px;
-  right: 16px;
-  bottom: 12px;
-  z-index: 2;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 12px;
-  font-weight: 500;
-  color: rgba(255, 255, 255, 0.9);
 }
 
 /* 右侧课程标题、灰底规格框、价格与报名转化区（对标 .c-right） */
@@ -2920,44 +2457,6 @@ const confirmPurchaseCourse = () => {
   margin-right: 8px;
 }
 
-.price-rule-pill {
-  display: inline-flex;
-  align-items: center;
-  font-size: 11.5px;
-  font-weight: 600;
-  color: #b45309;
-  background: #fffbeb;
-  border: 1px solid #fde68a;
-  padding: 2.5px 9px;
-  border-radius: 4px;
-  transform: translateY(-3px);
-}
-
-.unlocked-left-info {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  flex-wrap: wrap;
-}
-
-.unlocked-check-pill {
-  display: inline-flex;
-  align-items: center;
-  font-size: 12.5px;
-  font-weight: 700;
-  color: #00a86b;
-  background: #e6f9f1;
-  border: 1px solid #b8f0d8;
-  padding: 3px 10px;
-  border-radius: 6px;
-}
-
-.unlocked-progress-text {
-  font-size: 13px;
-  color: #475569;
-  font-weight: 500;
-}
-
 .hero-cta-row {
   display: flex;
   align-items: center;
@@ -3022,9 +2521,16 @@ const confirmPurchaseCourse = () => {
   margin-left: 4px;
 }
 
+.unlocked-info-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
 /* ==================== 3. 下方详情主体双栏区（左 Tab 白卡 + 右机构与关联推荐侧栏） ==================== */
 .mooc-intro-section {
-  padding: 24px 36px 56px;
+  padding: 4px 36px 56px;
 }
 
 .mooc-intro-grid {
@@ -3046,28 +2552,28 @@ const confirmPurchaseCourse = () => {
   padding: 0 32px 36px;
 }
 
-/* 经典绿标下划线 Tab 导航栏（课程介绍 | 课程目录 | 课程评价） */
+/* 经典下划线 Tab 导航栏（课程介绍 | 课程目录 | 课程评价） */
 .mooc-tab-header {
   display: flex;
   align-items: center;
-  gap: 36px;
-  border-bottom: 1px solid #ebedf0;
-  margin-bottom: 28px;
+  gap: 32px;
+  border-bottom: 1px solid rgba(15, 23, 42, 0.07);
+  margin-bottom: 20px;
 }
 
 .mooc-tab-item {
   position: relative;
   display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  padding: 20px 2px 16px;
+  align-items: baseline;
+  gap: 5px;
+  padding: 18px 2px 14px;
   background: transparent;
   border: none;
-  font-size: 16px;
+  font-size: 15.5px;
   font-weight: 500;
   color: #64748b;
   cursor: pointer;
-  transition: color 0.15s ease;
+  transition: color 0.16s ease;
 }
 
 .mooc-tab-item:hover {
@@ -3075,7 +2581,7 @@ const confirmPurchaseCourse = () => {
 }
 
 .mooc-tab-item.cur {
-  color: #00a86b;
+  color: #0f172a;
   font-weight: 700;
 }
 
@@ -3085,25 +2591,19 @@ const confirmPurchaseCourse = () => {
   left: 0;
   right: 0;
   bottom: -1px;
-  height: 3px;
-  background: #00cc7e;
-  border-radius: 3px;
+  height: 2px;
+  background: #0d7a5f;
+  border-radius: 2px 2px 0 0;
 }
 
-.try-see-tip {
-  font-size: 11px;
-  font-weight: 600;
-  color: #ffffff;
-  background: linear-gradient(90deg, #ff9a3c 0%, #ff6b2b 100%);
-  padding: 1.5px 8px;
-  border-radius: 10px 10px 10px 2px;
-  line-height: 1.3;
-}
-
-.comment-count {
+.tab-count {
   font-size: 13px;
   color: #94a3b8;
   font-weight: 500;
+}
+
+.mooc-tab-item.cur .tab-count {
+  color: #0d7a5f;
 }
 
 /* -------------------- Tab 1：课程介绍（纯正富文本排版，无多余嵌套卡片） -------------------- */
@@ -3190,328 +2690,187 @@ const confirmPurchaseCourse = () => {
   color: #94a3b8;
 }
 
-/* -------------------- Tab 2：课程目录（全页唯一的视频小节列表） -------------------- */
+/* -------------------- Tab 2：课程目录（无框细分割列表，突出标题与正文阅读宽度） -------------------- */
 .mooc-chapter-box {
   display: flex;
   flex-direction: column;
-  gap: 16px;
-}
-
-.chapter-summary-bar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  flex-wrap: wrap;
-  padding: 14px 18px;
-  border-radius: 10px;
-  background: #f8f9fb;
-  border: 1px solid #ebedf0;
-}
-
-.chapter-summary-left {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  flex-wrap: wrap;
-}
-
-.chapter-main-label {
-  font-size: 14.5px;
-  font-weight: 700;
-  color: #0f172a;
-}
-
-.chapter-sub-count {
-  font-size: 12.5px;
-  color: #64748b;
-}
-
-.chapter-unlock-status {
-  font-size: 12.5px;
-  font-weight: 600;
-}
-
-.chapter-unlock-status.is-open {
-  color: #00a86b;
-}
-
-.chapter-unlock-status.is-locked {
-  color: #b45309;
 }
 
 .chapter-lessons-list {
   display: flex;
   flex-direction: column;
-  gap: 10px;
 }
 
 .chapter-lesson-row {
+  position: relative;
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 20px;
-  padding: 16px 20px;
+  align-items: flex-start;
+  gap: 16px;
+  padding: 16px 14px;
+  margin: 0 -14px;
   border-radius: 10px;
-  background: #ffffff;
-  border: 1px solid #ebedf0;
+  background: transparent;
   cursor: pointer;
-  transition: all 0.18s ease;
+  transition: background-color 0.16s ease;
+}
+
+.chapter-lesson-row:not(:last-child)::after {
+  content: '';
+  position: absolute;
+  left: 14px;
+  right: 14px;
+  bottom: 0;
+  height: 1px;
+  background: rgba(15, 23, 42, 0.06);
+  transition: opacity 0.15s ease;
 }
 
 .chapter-lesson-row:hover {
-  background: #f8fafc;
-  border-color: #cbd5e1;
-  transform: translateX(2px);
+  background: #f6f8f8;
+}
+
+.chapter-lesson-row:hover::after,
+.chapter-lesson-row:has(+ .chapter-lesson-row:hover)::after,
+.chapter-lesson-row.active::after,
+.chapter-lesson-row:has(+ .chapter-lesson-row.active)::after {
+  opacity: 0;
 }
 
 .chapter-lesson-row.active {
-  background: #f0fdf7;
-  border-color: #86efac;
+  background: rgba(13, 122, 95, 0.055);
 }
 
-.chapter-row-left {
-  display: flex;
-  align-items: flex-start;
-  gap: 12px;
-  min-width: 0;
-  flex: 1;
+.chapter-lesson-row.active::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 14px;
+  bottom: 14px;
+  width: 2.5px;
+  border-radius: 99px;
+  background: #0d7a5f;
 }
 
 .chapter-ls-num {
-  font-size: 12.5px;
-  font-weight: 800;
-  color: #00a86b;
-  background: #e6f9f1;
-  padding: 3px 8px;
-  border-radius: 6px;
+  width: 24px;
+  font-size: 13px;
+  font-weight: 600;
+  color: #94a3b8;
+  line-height: 22px;
   flex-shrink: 0;
-  margin-top: 2px;
+  transition: color 0.16s ease;
 }
 
-.chapter-video-icon {
-  color: #64748b;
-  margin-top: 5px;
-  flex-shrink: 0;
+.chapter-lesson-row.active .chapter-ls-num,
+.chapter-lesson-row:hover .chapter-ls-num {
+  color: #0d7a5f;
 }
 
 .chapter-ls-texts {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 5px;
   min-width: 0;
-}
-
-.chapter-ls-title-line {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex-wrap: wrap;
+  flex: 1;
 }
 
 .chapter-ls-title {
   font-size: 14.5px;
-  font-weight: 700;
+  font-weight: 600;
   color: #0f172a;
+  line-height: 22px;
+  letter-spacing: -0.012em;
+  text-wrap: pretty;
+  transition: color 0.16s ease;
 }
 
-.chapter-mod-tag {
-  font-size: 11px;
-  font-weight: 600;
-  color: #475569;
-  background: #f1f5f9;
-  padding: 2px 8px;
-  border-radius: 4px;
+.chapter-lesson-row.active .chapter-ls-title,
+.chapter-lesson-row:hover .chapter-ls-title {
+  color: #0d7a5f;
 }
 
 .chapter-ls-desc {
   font-size: 12.5px;
   color: #64748b;
+  line-height: 1.55;
   margin: 0;
-  white-space: nowrap;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
   overflow: hidden;
-  text-overflow: ellipsis;
+}
+
+.chapter-desc-tag {
+  color: #475569;
+  font-weight: 500;
+}
+
+.chapter-desc-sep {
+  margin: 0 5px;
+  color: rgba(15, 23, 42, 0.22);
 }
 
 .chapter-row-right {
   display: flex;
   align-items: center;
-  gap: 14px;
+  gap: 12px;
   flex-shrink: 0;
+  padding-top: 1px;
+}
+
+.chapter-done-mark {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 11.5px;
+  font-weight: 500;
+  color: #0d7a5f;
+  white-space: nowrap;
 }
 
 .chapter-ls-duration {
   font-size: 12.5px;
-  color: #94a3b8;
+  color: #8c99ab;
+  min-width: 38px;
+  text-align: right;
 }
 
-.btn-chapter-play {
-  padding: 6px 14px;
-  border-radius: 999px;
-  font-size: 12px;
-  font-weight: 700;
-  border: none;
-  cursor: pointer;
-  transition: all 0.15s ease;
-}
-
-.btn-chapter-play.is-unlocked {
-  background: #e6f9f1;
-  color: #00a86b;
-}
-
-.chapter-lesson-row:hover .btn-chapter-play.is-unlocked {
-  background: #00a86b;
-  color: #ffffff;
-}
-
-.btn-chapter-play.is-locked {
-  background: #fffbeb;
-  border: 1px solid #fde68a;
-  color: #b45309;
-}
-
-/* -------------------- Tab 3：课程评价 -------------------- */
-.mooc-comment-box {
-  display: flex;
-  flex-direction: column;
-  gap: 20px;
-}
-
-.rating-overview-banner {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 24px;
-  flex-wrap: wrap;
-  padding: 20px 24px;
-  border-radius: 12px;
-  background: #f8f9fb;
-  border: 1px solid #ebedf0;
-}
-
-.rating-score-left {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-}
-
-.big-score {
-  font-size: 36px;
-  font-weight: 800;
-  color: #ff7a00;
-  line-height: 1;
-}
-
-.stars-and-label {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
-.gold-stars {
-  color: #ff9a00;
-  font-size: 14px;
-  letter-spacing: 2px;
-}
-
-.rating-sub {
-  font-size: 12px;
-  color: #64748b;
-}
-
-.rating-tags-right {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px;
-}
-
-.rating-tag-pill {
-  font-size: 12.5px;
-  color: #334155;
-  background: #ffffff;
-  border: 1px solid #e2e8f0;
-  padding: 5px 12px;
-  border-radius: 999px;
-}
-
-.reviews-list-stack {
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-}
-
-.review-card-item {
-  padding: 18px 20px;
-  border-radius: 10px;
-  border: 1px solid #ebedf0;
-  background: #ffffff;
-}
-
-.review-item-top {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  margin-bottom: 10px;
-}
-
-.reviewer-info {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-
-.reviewer-avatar {
-  width: 32px;
-  height: 32px;
+.btn-chapter-circle {
+  width: 28px;
+  height: 28px;
   border-radius: 50%;
-  background: linear-gradient(135deg, #00cc7e 0%, #059669 100%);
-  color: #ffffff;
-  font-size: 13px;
-  font-weight: 700;
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  flex-shrink: 0;
+  cursor: pointer;
+  transition: background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease, transform 0.16s ease;
 }
 
-.reviewer-name {
-  font-size: 13.5px;
-  font-weight: 700;
-  color: #0f172a;
+.btn-chapter-circle.is-unlocked {
+  background: rgba(15, 23, 42, 0.045);
+  border: 1px solid rgba(15, 23, 42, 0.06);
+  color: #475569;
+  padding-left: 1.5px;
 }
 
-.reviewer-badge {
-  font-size: 11px;
-  font-weight: 600;
-  color: #00a86b;
-  background: #e6f9f1;
-  padding: 2px 7px;
-  border-radius: 4px;
+.chapter-lesson-row:hover .btn-chapter-circle.is-unlocked,
+.chapter-lesson-row.active .btn-chapter-circle.is-unlocked {
+  background: #0d7a5f;
+  border-color: #0d7a5f;
+  color: #ffffff;
 }
 
-.review-meta {
-  display: flex;
-  align-items: center;
-  gap: 10px;
+.btn-chapter-circle.is-locked {
+  background: rgba(184, 134, 43, 0.08);
+  border: 1px solid rgba(184, 134, 43, 0.22);
+  color: #9a6d1f;
 }
 
-.review-stars {
-  color: #ff9a00;
-  font-size: 12px;
-  letter-spacing: 1px;
-}
-
-.review-date {
-  font-size: 12px;
-  color: #94a3b8;
-}
-
-.review-content {
-  font-size: 13.5px;
-  color: #334155;
-  line-height: 1.65;
-  margin: 0;
+.chapter-lesson-row:hover .btn-chapter-circle.is-locked {
+  background: #131f28;
+  border-color: #131f28;
+  color: #f3d285;
 }
 
 /* ==================== 右侧常驻侧边栏（机构出品 + 相关体系课推荐） ==================== */
@@ -3581,9 +2940,9 @@ const confirmPurchaseCourse = () => {
 .instructor-role-pill {
   font-size: 11px;
   font-weight: 600;
-  color: #00a86b;
-  background: #e6f9f1;
-  padding: 1.5px 7px;
+  color: #b45309;
+  background: #fef3c7;
+  padding: 1px 6px;
   border-radius: 4px;
 }
 
@@ -3600,22 +2959,6 @@ const confirmPurchaseCourse = () => {
   margin: 0 0 14px 0;
   padding-bottom: 14px;
   border-bottom: 1px solid #f1f5f9;
-}
-
-.instructor-tags {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
-.instructor-tags span {
-  font-size: 11.5px;
-  font-weight: 600;
-  color: #475569;
-  background: #f8fafc;
-  border: 1px solid #e2e8f0;
-  padding: 3px 9px;
-  border-radius: 6px;
 }
 
 /* 相关课程推荐列表 */
@@ -3696,10 +3039,13 @@ const confirmPurchaseCourse = () => {
 .player-theater-dialog {
   width: 1080px;
   max-width: 96vw;
-  background: #0f172a;
+  max-height: calc(100vh - 48px);
+  background: #0c1219;
   border-radius: 14px;
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  box-shadow: 0 24px 48px rgba(0, 0, 0, 0.45);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  box-shadow:
+    0 28px 64px -12px rgba(0, 0, 0, 0.6),
+    inset 0 1px 0 rgba(255, 255, 255, 0.08);
   overflow: hidden;
   display: flex;
   flex-direction: column;
@@ -3709,50 +3055,66 @@ const confirmPurchaseCourse = () => {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 14px 20px;
-  background: #1e293b;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  gap: 16px;
+  height: 48px;
+  padding: 0 14px 0 20px;
+  background: #111923;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.07);
 }
 
 .theater-top-left {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
+  min-width: 0;
 }
 
-.theater-course-badge {
-  font-size: 11.5px;
-  font-weight: 700;
-  color: #34d399;
-  background: rgba(16, 185, 129, 0.16);
-  padding: 3px 9px;
-  border-radius: 4px;
+.theater-course-name {
+  font-size: 13px;
+  font-weight: 500;
+  color: rgba(248, 250, 252, 0.52);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.theater-title-sep {
+  font-size: 12px;
+  color: rgba(255, 255, 255, 0.22);
+  flex-shrink: 0;
 }
 
 .theater-lesson-name {
-  font-size: 14.5px;
-  font-weight: 700;
+  font-size: 13.5px;
+  font-weight: 600;
   color: #f8fafc;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .btn-close-theater {
-  padding: 6px 12px;
-  border-radius: 6px;
-  background: rgba(255, 255, 255, 0.1);
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  background: transparent;
   border: none;
-  color: #e2e8f0;
-  font-size: 12.5px;
-  font-weight: 600;
+  color: rgba(248, 250, 252, 0.56);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   cursor: pointer;
+  flex-shrink: 0;
+  transition: background-color 0.15s ease, color 0.15s ease;
 }
 
 .btn-close-theater:hover {
-  background: rgba(255, 255, 255, 0.2);
+  background: rgba(255, 255, 255, 0.08);
+  color: #ffffff;
 }
 
 .theater-body-grid {
   display: flex;
-  height: 520px;
+  height: 492px;
 }
 
 .theater-video-col {
@@ -3760,14 +3122,14 @@ const confirmPurchaseCourse = () => {
   min-width: 0;
   display: flex;
   flex-direction: column;
-  background: #090d16;
+  background: #080c12;
 }
 
 .video-stage-box {
   flex: 1;
   position: relative;
   overflow: hidden;
-  background: #090d16;
+  background: #080c12;
 }
 
 .player-canvas {
@@ -3776,7 +3138,7 @@ const confirmPurchaseCourse = () => {
   position: relative;
   display: flex;
   flex-direction: column;
-  justify-content: space-between;
+  justify-content: flex-end;
 }
 
 .player-backdrop-img {
@@ -3785,72 +3147,18 @@ const confirmPurchaseCourse = () => {
   width: 100%;
   height: 100%;
   object-fit: cover;
-  opacity: 0.38;
+  opacity: 0.44;
   transition: opacity 0.3s ease;
 }
 
 .player-backdrop-img.is-playing {
-  opacity: 0.26;
-}
-
-.player-top-strip {
-  position: relative;
-  z-index: 2;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 14px 18px;
-}
-
-.playing-lesson-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 12px;
-  font-weight: 600;
-  color: #f8fafc;
-  background: rgba(15, 23, 42, 0.72);
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  padding: 4px 12px;
-  border-radius: 999px;
-}
-
-.wave-bars {
-  display: inline-flex;
-  align-items: flex-end;
-  gap: 2px;
-  height: 10px;
-}
-
-.wave-bars i {
-  display: block;
-  width: 2px;
-  background: #10b981;
-  border-radius: 1px;
-  animation: soundWave 1.1s ease-in-out infinite;
-}
-
-.wave-bars.paused i {
-  animation-play-state: paused;
-}
-
-.wave-bars i:nth-child(1) { height: 5px; animation-delay: 0s; }
-.wave-bars i:nth-child(2) { height: 10px; animation-delay: 0.2s; }
-.wave-bars i:nth-child(3) { height: 7px; animation-delay: 0.4s; }
-
-@keyframes soundWave {
-  0%, 100% { transform: scaleY(0.45); }
-  50% { transform: scaleY(1); }
-}
-
-.brand-watermark {
-  font-size: 12px;
-  font-weight: 600;
-  color: rgba(255, 255, 255, 0.42);
+  opacity: 0.34;
 }
 
 .player-center-stage {
-  position: relative;
+  position: absolute;
+  inset: 0;
+  bottom: 52px;
   z-index: 2;
   display: flex;
   align-items: center;
@@ -3859,214 +3167,278 @@ const confirmPurchaseCourse = () => {
 }
 
 .btn-circle-play {
-  width: 58px;
-  height: 58px;
+  width: 56px;
+  height: 56px;
   border-radius: 50%;
   border: none;
-  background: rgba(255, 255, 255, 0.95);
+  background: rgba(255, 255, 255, 0.92);
   color: #0f172a;
   display: flex;
   align-items: center;
   justify-content: center;
   cursor: pointer;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.4);
+  transition: opacity 0.2s ease, transform 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+/* 播放中隐藏居中暂停按钮，保持画面纯净；悬停画布时再轻柔浮现 */
+.player-center-stage.is-playing .btn-circle-play {
+  opacity: 0;
+  transform: scale(0.92);
+}
+
+.player-center-stage.is-playing:hover .btn-circle-play {
+  opacity: 0.92;
+  transform: scale(1);
 }
 
 .player-control-bar {
   position: relative;
-  z-index: 2;
+  z-index: 3;
   display: flex;
   align-items: center;
-  gap: 14px;
-  padding: 12px 18px;
-  background: linear-gradient(180deg, transparent 0%, rgba(15, 23, 42, 0.94) 100%);
+  gap: 12px;
+  padding: 20px 18px 14px;
+  background: linear-gradient(180deg, transparent 0%, rgba(8, 12, 18, 0.9) 100%);
   color: #f8fafc;
 }
 
 .ctrl-icon-btn {
+  width: 28px;
+  height: 28px;
+  border-radius: 6px;
   background: transparent;
   border: none;
-  color: #ffffff;
-  display: flex;
+  color: rgba(248, 250, 252, 0.88);
+  display: inline-flex;
   align-items: center;
+  justify-content: center;
   cursor: pointer;
+  flex-shrink: 0;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.ctrl-icon-btn:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.1);
+  color: #ffffff;
+}
+
+.ctrl-icon-btn:disabled {
+  opacity: 0.3;
+  cursor: not-allowed;
 }
 
 .ctrl-timecode {
   font-size: 12px;
-  color: #cbd5e1;
+  color: rgba(226, 232, 240, 0.78);
+  white-space: nowrap;
 }
 
 .ctrl-timeline {
   flex: 1;
-  height: 5px;
-  background: rgba(255, 255, 255, 0.22);
+  height: 4px;
+  background: rgba(255, 255, 255, 0.2);
   border-radius: 99px;
   cursor: pointer;
   overflow: hidden;
+  transition: height 0.15s ease;
+}
+
+.ctrl-timeline:hover {
+  height: 6px;
 }
 
 .ctrl-timeline-fill {
   height: 100%;
-  background: #00cc7e;
+  background: #149675;
+  border-radius: 99px;
 }
 
-.ctrl-speed-group {
-  display: flex;
-  gap: 4px;
-}
-
-.speed-btn {
-  background: transparent;
-  border: none;
-  color: #94a3b8;
-  font-size: 11.5px;
-  padding: 2px 6px;
-  border-radius: 4px;
-  cursor: pointer;
-}
-
-.speed-btn.active {
-  color: #ffffff;
-  background: rgba(255, 255, 255, 0.16);
-  font-weight: 600;
-}
-
-.theater-bottom-actions {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  padding: 12px 18px;
-  background: #162032;
-  border-top: 1px solid rgba(255, 255, 255, 0.08);
-}
-
-.theater-summary-text {
-  font-size: 12.5px;
-  color: #94a3b8;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.theater-btns-right {
-  display: flex;
-  align-items: center;
-  gap: 8px;
+.ctrl-speed-wrap {
+  position: relative;
   flex-shrink: 0;
 }
 
-.btn-theater-step {
-  padding: 6px 12px;
+.speed-toggle-btn {
+  background: transparent;
+  border: none;
+  color: rgba(226, 232, 240, 0.82);
+  font-size: 12px;
+  font-weight: 500;
+  padding: 4px 8px;
   border-radius: 6px;
-  background: rgba(255, 255, 255, 0.08);
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.speed-toggle-btn:hover {
+  background: rgba(255, 255, 255, 0.1);
+  color: #ffffff;
+}
+
+.speed-menu-pop {
+  position: absolute;
+  bottom: calc(100% + 8px);
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 5px;
+  background: rgba(17, 25, 35, 0.96);
+  backdrop-filter: blur(12px);
   border: 1px solid rgba(255, 255, 255, 0.12);
-  color: #e2e8f0;
+  border-radius: 8px;
+  min-width: 62px;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45);
+  z-index: 10;
+}
+
+.speed-menu-item {
+  background: transparent;
+  border: none;
+  color: rgba(203, 213, 225, 0.8);
   font-size: 12px;
-  font-weight: 600;
+  padding: 4.5px 10px;
+  border-radius: 5px;
+  text-align: center;
+  white-space: nowrap;
   cursor: pointer;
 }
 
-.btn-theater-step:disabled {
-  opacity: 0.4;
-  cursor: not-allowed;
-}
-
-.btn-mark-complete {
-  padding: 6px 14px;
-  border-radius: 6px;
+.speed-menu-item:hover {
   background: rgba(255, 255, 255, 0.08);
-  border: 1px solid rgba(255, 255, 255, 0.16);
-  color: #e2e8f0;
-  font-size: 12px;
-  font-weight: 600;
-  cursor: pointer;
+  color: #ffffff;
 }
 
-.btn-mark-complete.completed {
-  background: rgba(16, 185, 129, 0.2);
-  border-color: #10b981;
+.speed-menu-item.active {
   color: #34d399;
+  font-weight: 600;
 }
 
 .theater-playlist-col {
-  width: 300px;
-  background: #1e293b;
-  border-left: 1px solid rgba(255, 255, 255, 0.08);
+  width: 288px;
+  background: #111923;
+  border-left: 1px solid rgba(255, 255, 255, 0.07);
   display: flex;
   flex-direction: column;
+  flex-shrink: 0;
 }
 
 .theater-playlist-title {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 14px 16px;
-  font-size: 13.5px;
-  font-weight: 700;
-  color: #f8fafc;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  padding: 13px 16px;
+  font-size: 13px;
+  font-weight: 600;
+  color: rgba(248, 250, 252, 0.9);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.playlist-counter {
+  font-size: 12px;
+  font-weight: 500;
+  color: rgba(148, 163, 184, 0.72);
 }
 
 .theater-playlist-scroll {
   flex: 1;
   overflow-y: auto;
-  padding: 10px;
+  padding: 8px;
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 2px;
+  scrollbar-width: none;
+}
+
+.theater-playlist-scroll::-webkit-scrollbar {
+  width: 3px;
+}
+
+.theater-playlist-scroll::-webkit-scrollbar-thumb {
+  background: transparent;
+  border-radius: 99px;
+}
+
+.theater-playlist-col:hover .theater-playlist-scroll::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.14);
 }
 
 .theater-pl-item {
+  position: relative;
   display: flex;
   align-items: flex-start;
   gap: 10px;
-  padding: 10px 12px;
+  padding: 10px 10px 10px 12px;
   border-radius: 8px;
-  color: #cbd5e1;
+  color: rgba(226, 232, 240, 0.78);
   cursor: pointer;
-  transition: background 0.15s ease;
+  transition: background-color 0.15s ease, color 0.15s ease;
 }
 
 .theater-pl-item:hover {
-  background: rgba(255, 255, 255, 0.06);
+  background: rgba(255, 255, 255, 0.05);
+  color: #f8fafc;
 }
 
 .theater-pl-item.active {
-  background: rgba(0, 204, 126, 0.16);
-  color: #34d399;
+  background: rgba(20, 150, 117, 0.14);
+  color: #ffffff;
+}
+
+.theater-pl-item.active::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 10px;
+  bottom: 10px;
+  width: 2.5px;
+  border-radius: 99px;
+  background: #149675;
 }
 
 .tpl-num {
-  font-size: 12px;
-  font-weight: 700;
-  opacity: 0.8;
-  margin-top: 1px;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: rgba(148, 163, 184, 0.65);
+  line-height: 19px;
+  flex-shrink: 0;
+}
+
+.theater-pl-item.active .tpl-num {
+  color: #34d399;
 }
 
 .tpl-main {
   flex: 1;
   min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
 }
 
 .tpl-title {
   font-size: 12.5px;
-  font-weight: 600;
-  white-space: nowrap;
+  font-weight: 500;
+  line-height: 19px;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
   overflow: hidden;
-  text-overflow: ellipsis;
 }
 
-.tpl-meta {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
+.theater-pl-item.active .tpl-title {
+  font-weight: 600;
+}
+
+.tpl-dur {
   font-size: 11px;
-  opacity: 0.65;
+  color: rgba(148, 163, 184, 0.56);
+  line-height: 19px;
+  flex-shrink: 0;
+}
+
+.theater-pl-item.active .tpl-dur {
+  color: rgba(110, 231, 183, 0.78);
 }
 
 /* ==================== 单门课程购买收银台弹窗 ==================== */

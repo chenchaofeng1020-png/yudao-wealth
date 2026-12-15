@@ -8,7 +8,7 @@
             <line x1="19" y1="12" x2="5" y2="12"></line>
             <polyline points="12 19 5 12 12 5"></polyline>
           </svg>
-          <span>返回直播</span>
+          <span>返回</span>
         </button>
       </header>
 
@@ -68,11 +68,17 @@
                   </div>
                 </div>
                 <button class="ctrl-icon-btn" title="全屏观看" @click="toggleFullscreen">
-                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <svg v-if="!isFullscreenActive" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                     <path d="M8 3H5a2 2 0 0 0-2 2v3"></path>
                     <path d="M21 8V5a2 2 0 0 0-2-2h-3"></path>
                     <path d="M3 16v3a2 2 0 0 0 2 2h3"></path>
                     <path d="M16 21h3a2 2 0 0 0 2-2v-3"></path>
+                  </svg>
+                  <svg v-else width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <polyline points="4 14 10 14 10 20"></polyline>
+                    <polyline points="20 10 14 10 14 4"></polyline>
+                    <line x1="14" y1="10" x2="21" y2="3"></line>
+                    <line x1="3" y1="21" x2="10" y2="14"></line>
                   </svg>
                 </button>
               </div>
@@ -142,7 +148,7 @@
           <!-- 会议纪要（Markdown 富文本） -->
           <div class="detail-minutes-section">
             <div class="minutes-section-head">
-              <h3 class="minutes-section-title">会议纪要</h3>
+              <h3 class="minutes-section-title">直播纪要</h3>
             </div>
 
             <blockquote class="minutes-summary-quote">
@@ -181,30 +187,58 @@
           </div>
         </div>
 
-        <!-- 右侧信息与同栏回放列表 -->
-        <aside class="detail-side-col">
-          <div class="side-card">
-            <div class="side-card-label">场次权益说明</div>
+        <!-- 右侧场次权益与往期回放推荐 -->
+        <aside class="detail-side-col is-replay-side">
+          <!-- 卡片 1：场次权益说明（进度可视化 + 精炼数据卡） -->
+          <div class="replay-side-card">
+            <div class="replay-side-head">
+              <span class="replay-side-label">场次权益</span>
+              <span v-if="activeReplay.isPurchased" class="access-pill is-unlocked">已解锁</span>
+              <span v-else-if="isWithin7Days(activeReplay)" class="access-pill is-free num-tabular">
+                限免剩 {{ Math.max(1, 7 - (activeReplay.daysSinceShelf || 1)) }} 天
+              </span>
+              <span v-else class="access-pill is-paid">单场付费</span>
+            </div>
 
             <template v-if="activeReplay.isPurchased">
-              <div class="access-state-title is-free">已购买 · 永久有效</div>
-              <p class="access-state-desc">您已单独解锁本场回放，支持不限次数观看视频与查阅纪要。</p>
+              <div class="access-hero-title is-free">已购买 · 永久有效</div>
+              <p class="access-hero-desc">可不限次数观看高清录播与完整纪要。</p>
             </template>
 
             <template v-else-if="isWithin7Days(activeReplay)">
-              <div class="access-state-title is-free">
-                上架第 {{ activeReplay.daysSinceShelf || 1 }} 天 · 会员限免
+              <div class="access-hero-title is-free">
+                会员 7 天内免费看
               </div>
-              <p class="access-state-desc">
-                距离 7 天免费期结束还剩 {{ 7 - (activeReplay.daysSinceShelf || 1) }} 天。会员期内可免费观看，超期后恢复单场购买（¥{{ activeReplay.replayPrice || 49 }}）。
-              </p>
-              <button
-                v-if="!hasMemberPrivilege"
-                class="btn-side-full btn-solid-green"
-                @click="actions.requireVip('开通会员即可免费观看 7 天内上架的直播回放')"
-              >
-                开通会员免费看
-              </button>
+
+              <!-- 7 天限免进度条 -->
+              <div class="free-window-meter num-tabular">
+                <div class="meter-track">
+                  <div
+                    class="meter-fill"
+                    :style="{ width: `${Math.min(100, Math.round(((activeReplay.daysSinceShelf || 1) / 7) * 100))}%` }"
+                  ></div>
+                </div>
+                <div class="meter-caption">
+                  <span>已上架第 {{ activeReplay.daysSinceShelf || 1 }} 天</span>
+                  <span>期满恢复 ¥{{ activeReplay.replayPrice || 49 }}</span>
+                </div>
+              </div>
+
+              <div class="side-cta-stack">
+                <button
+                  v-if="!hasMemberPrivilege"
+                  class="btn-side-full btn-solid-green"
+                  @click="actions.requireVip('开通会员即可免费观看 7 天内上架的直播回放')"
+                >
+                  开通会员免费看
+                </button>
+                <button
+                  class="btn-side-full btn-dark-solid num-tabular"
+                  @click="openPurchaseModal(activeReplay)"
+                >
+                  立即购买解锁 · ¥{{ activeReplay.replayPrice || 49 }}
+                </button>
+              </div>
             </template>
 
             <template v-else>
@@ -213,46 +247,54 @@
                 <span class="val">{{ activeReplay.replayPrice || 49 }}</span>
                 <span v-if="activeReplay.originPrice" class="orig">¥{{ activeReplay.originPrice }}</span>
               </div>
-              <p class="access-state-desc">
-                本场回放已上架 {{ activeReplay.daysSinceShelf }} 天（已过 7 天会员免费期），需单独购买解锁。
+              <p class="access-hero-desc">
+                已过 7 天会员免费期，单场解锁后永久回看。
               </p>
               <button class="btn-side-full btn-dark-solid" @click="openPurchaseModal(activeReplay)">
                 立即购买解锁
               </button>
             </template>
 
-            <div class="side-meta-list num-tabular">
-              <div class="side-meta-row">
-                <span>上架时间</span>
-                <span>{{ activeReplay.shelfTime || activeReplay.scheduledStartTime }}</span>
-              </div>
-              <div class="side-meta-row">
-                <span>参会人次</span>
-                <span>{{ activeReplay.participantsCount || 980 }} 人</span>
-              </div>
-              <div class="side-meta-row">
-                <span>已解锁人数</span>
-                <span>{{ activeReplay.purchasedCount || 420 }} 人</span>
-              </div>
+            <div class="access-shelf-foot num-tabular">
+              <span>上架时间</span>
+              <span>{{ activeReplay.shelfTime || activeReplay.scheduledStartTime }}</span>
             </div>
           </div>
 
-          <div class="side-card">
-            <div class="side-card-label">更多往期回放</div>
-            <div class="related-list">
+          <!-- 卡片 2：更多往期回放（迷你封面 + 双行标题 + 权益标记） -->
+          <div class="replay-side-card">
+            <div class="replay-side-head">
+              <span class="replay-side-label">更多往期回放</span>
+            </div>
+
+            <div class="related-media-list">
               <div
                 v-for="item in shelfReplays.filter(r => r.id !== activeReplay?.id).slice(0, 5)"
                 :key="item.id"
-                class="related-item"
+                class="related-media-item"
                 @click="selectReplayDetail(item)"
               >
-                <div class="related-item-title">{{ cleanTitle(item.title) }}</div>
-                <div class="related-item-meta num-tabular">
-                  <span>{{ item.creator }}</span>
-                  <span>·</span>
-                  <span>{{ item.actualStartTime || item.scheduledStartTime }}</span>
-                  <span>·</span>
-                  <span>{{ isWithin7Days(item) ? '会员限免' : item.isPurchased ? '已解锁' : `¥${item.replayPrice}` }}</span>
+                <div class="related-thumb-wrap">
+                  <img :src="item.cover" :alt="cleanTitle(item.title)" class="related-thumb-img" />
+                  <span v-if="item.recordDuration" class="related-duration num-tabular">
+                    {{ item.recordDuration.replace('小时', ':').replace('分钟', '') }}
+                  </span>
+                </div>
+
+                <div class="related-media-body">
+                  <div class="related-media-title" :title="cleanTitle(item.title)">
+                    {{ cleanTitle(item.title) }}
+                  </div>
+                  <div class="related-media-meta num-tabular">
+                    <span class="meta-creator">{{ item.creator }}</span>
+                    <span class="meta-date">{{ (item.actualStartTime || item.scheduledStartTime).split(' ')[0] }}</span>
+                    <span
+                      class="related-access-tag"
+                      :class="isWithin7Days(item) ? 'is-free' : item.isPurchased ? 'is-unlocked' : 'is-price'"
+                    >
+                      {{ isWithin7Days(item) ? '限免' : item.isPurchased ? '已解锁' : `¥${item.replayPrice}` }}
+                    </span>
+                  </div>
                 </div>
               </div>
             </div>
@@ -269,7 +311,17 @@
             <line x1="19" y1="12" x2="5" y2="12"></line>
             <polyline points="12 19 5 12 12 5"></polyline>
           </svg>
-          <span>返回直播</span>
+          <span>返回</span>
+        </button>
+        <button class="btn-share-page" @click="shareUpcoming(activeUpcoming)">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="18" cy="5" r="3"></circle>
+            <circle cx="6" cy="12" r="3"></circle>
+            <circle cx="18" cy="19" r="3"></circle>
+            <line x1="8.59" y1="13.51" x2="15.42" y2="17.49"></line>
+            <line x1="15.41" y1="6.51" x2="8.59" y2="10.49"></line>
+          </svg>
+          <span>分享预告</span>
         </button>
       </header>
 
@@ -290,7 +342,23 @@
                 <button v-if="activeUpcoming.status === 'live'" class="btn-solid-green" @click="handleJoinLive(activeUpcoming)">
                   进入直播间
                 </button>
-                <span v-else class="upcoming-wait-hint">开播后可进入直播间参会</span>
+                <template v-else>
+                  <button
+                    class="btn-reminder"
+                    :class="{ 'is-reminded': isReminded(activeUpcoming.id) }"
+                    @click="toggleScheduleReminder(activeUpcoming)"
+                  >
+                    <svg v-if="isReminded(activeUpcoming.id)" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                      <polyline points="20 6 9 17 4 12"></polyline>
+                    </svg>
+                    <svg v-else width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                      <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path>
+                      <path d="M13.73 21a2 2 0 0 1-3.46 0"></path>
+                    </svg>
+                    <span>{{ isReminded(activeUpcoming.id) ? '已预约开播提醒' : '开播提醒' }}</span>
+                  </button>
+                  <span class="upcoming-wait-hint">开播后可进入直播间参会</span>
+                </template>
               </div>
             </div>
           </div>
@@ -317,7 +385,7 @@
               <h3 class="minutes-section-title">直播简介</h3>
             </div>
             <blockquote class="minutes-summary-quote">
-              {{ activeUpcoming.summary || '本场直播内容简介将在开播前更新，敬请期待。' }}
+              {{ activeUpcoming.summary || '本场直播的核心议题与参会价值将在开播前更新至此。' }}
             </blockquote>
           </div>
         </div>
@@ -329,16 +397,10 @@
 
             <template v-if="hasMemberPrivilege">
               <div class="access-state-title is-free">VIP 会员 · 免费参会</div>
-              <p class="access-state-desc">会员期内可免费参加全部实时直播，开播后从直播间一键进入腾讯会议。</p>
+              <p class="access-state-desc">会员期内可免费参加全部实时直播，开播后可在直播间直接观看高清推流并参与实时互动。</p>
               <button v-if="activeUpcoming.status === 'live'" class="btn-side-full btn-solid-green" @click="handleJoinLive(activeUpcoming)">
                 进入直播间
               </button>
-              <div v-else class="side-meta-list num-tabular">
-                <div class="side-meta-row">
-                  <span>会议号</span>
-                  <span>{{ activeUpcoming.meetingCode }}</span>
-                </div>
-              </div>
             </template>
 
             <template v-else>
@@ -379,14 +441,338 @@
       </div>
     </div>
 
+    <!-- ==================== 视图 A3：直播间内页（横屏 16:9 · 左播右聊） ==================== -->
+    <div v-else-if="activeLiveRoom" class="replay-detail-view animate-fade-in">
+      <header class="detail-nav-bar">
+        <button class="btn-back-list" @click="closeLiveRoom">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="19" y1="12" x2="5" y2="12"></line>
+            <polyline points="12 19 5 12 12 5"></polyline>
+          </svg>
+          <span>返回</span>
+        </button>
+
+        <button class="btn-share-page" @click="shareUpcoming(activeLiveRoom)">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="18" cy="5" r="3"></circle>
+            <circle cx="6" cy="12" r="3"></circle>
+            <circle cx="18" cy="19" r="3"></circle>
+            <line x1="8.59" y1="13.51" x2="15.42" y2="17.49"></line>
+            <line x1="15.41" y1="6.51" x2="8.59" y2="10.49"></line>
+          </svg>
+          <span>分享直播</span>
+        </button>
+      </header>
+
+      <div class="detail-main-grid is-live-room-grid" :class="{ 'is-theater-wide': isTheaterWide }">
+        <div class="detail-primary-col">
+          <!-- 16:9 横屏播放舞台（PPT 主画面 + 主播露脸画中画） -->
+          <div ref="liveStageRef" class="video-stage-box live-room-stage">
+            <template v-if="!isLivePlaying">
+              <img
+                v-if="activeLiveRoom.cover"
+                :src="activeLiveRoom.cover"
+                :alt="cleanTitle(activeLiveRoom.title)"
+                class="live-standby-cover"
+              />
+              <div v-else class="live-stage-cover"></div>
+              <div class="live-stage-vignette is-standby"></div>
+              <div class="live-stage-hud num-tabular">
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="rgba(255, 255, 255, 0.85)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
+                  <circle cx="12" cy="12" r="3"></circle>
+                </svg>
+                <span>{{ liveRoomOnline }}</span>
+              </div>
+              <div class="live-standby-center" @click="isLivePlaying = true">
+                <button type="button" class="btn-circle-play" title="开始观看直播">
+                  <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor">
+                    <polygon points="6 4 20 12 6 20 6 4"></polygon>
+                  </svg>
+                </button>
+                <div class="live-standby-title">{{ cleanTitle(activeLiveRoom.title) }}</div>
+              </div>
+            </template>
+
+            <template v-else>
+              <!-- 模拟 16:9 横屏 PPT 演示 + 右下角主播/嘉宾同框画中画 -->
+              <div class="live-ppt-stage" @click="isLivePlaying = false">
+                <div class="live-ppt-slide">
+                  <div class="live-ppt-top">
+                    <span>全球利率周期与四季度核心持仓框架</span>
+                    <span class="live-ppt-page num-tabular">PPT · 06 / 18</span>
+                  </div>
+                  <div class="live-ppt-headline">美债 10Y 收益率中枢与四季度哑铃配置应对</div>
+                  <div class="live-ppt-cards">
+                    <div class="live-ppt-card">
+                      <span class="lpc-k">宏观流动性锚点</span>
+                      <strong class="lpc-v num-tabular">3.85% – 4.20%</strong>
+                      <span class="lpc-d">长端利率回落期优化久期</span>
+                    </div>
+                    <div class="live-ppt-card">
+                      <span class="lpc-k">防守底仓配比</span>
+                      <strong class="lpc-v num-tabular">45%</strong>
+                      <span class="lpc-d">高股息低波与稳健现金流</span>
+                    </div>
+                    <div class="live-ppt-card">
+                      <span class="lpc-k">景气成长进攻</span>
+                      <strong class="lpc-v num-tabular">35%</strong>
+                      <span class="lpc-d">AI 推理算力与国产替代</span>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- 右下角主播露脸画中画 -->
+                <div class="live-pip-camera" @click.stop>
+                  <div class="pip-avatars">
+                    <div class="pip-person">
+                      <img v-if="activeLiveRoom.creatorAvatar" :src="activeLiveRoom.creatorAvatar" class="pip-av" :alt="activeLiveRoom.creator" />
+                      <span class="pip-nm">{{ activeLiveRoom.creator }}</span>
+                    </div>
+                  </div>
+                  <span class="pip-live-cap">主讲现场</span>
+                </div>
+              </div>
+
+              <div class="live-stage-hud num-tabular">
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="rgba(255, 255, 255, 0.85)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
+                  <circle cx="12" cy="12" r="3"></circle>
+                </svg>
+                <span>{{ liveRoomOnline }}</span>
+              </div>
+              <div v-if="danmuEnabled" class="live-danmu-layer">
+                <div
+                  v-for="(dm, idx) in liveDanmuMessages"
+                  :key="dm.id"
+                  class="live-danmu-pill"
+                  :class="'lane-' + (idx % 2)"
+                >
+                  <span class="live-danmu-author">{{ dm.name }}：</span>
+                  <span class="live-danmu-text">{{ dm.text }}</span>
+                </div>
+              </div>
+              <div class="live-control-bar">
+                <button
+                  type="button"
+                  class="ctrl-icon-btn"
+                  title="暂停"
+                  @click="isLivePlaying = false"
+                >
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor">
+                    <rect x="6" y="4" width="4" height="16"></rect>
+                    <rect x="14" y="4" width="4" height="16"></rect>
+                  </svg>
+                </button>
+                <div class="ctrl-speed-wrap">
+                  <button class="live-ctrl-btn" @click="isQualityMenuOpen = !isQualityMenuOpen">
+                    <span>{{ liveQuality }}</span>
+                    <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+                      <polyline points="6 9 12 15 18 9"></polyline>
+                    </svg>
+                  </button>
+                  <div v-if="isQualityMenuOpen" class="speed-menu-pop">
+                    <button
+                      v-for="q in liveQualityOptions"
+                      :key="q"
+                      :class="['speed-menu-item', { active: liveQuality === q }]"
+                      @click="selectLiveQuality(q)"
+                    >
+                      {{ q }}
+                    </button>
+                  </div>
+                </div>
+                <div class="live-ctrl-right">
+                  <button
+                    type="button"
+                    class="ctrl-icon-btn"
+                    :title="danmuEnabled ? '关闭弹幕' : '开启弹幕'"
+                    @click="danmuEnabled = !danmuEnabled"
+                  >
+                    <svg v-if="danmuEnabled" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#34d399" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                      <rect x="3" y="5" width="18" height="14" rx="3"></rect>
+                      <line x1="7" y1="10" x2="12" y2="10"></line>
+                      <line x1="15" y1="10" x2="17" y2="10"></line>
+                      <line x1="9" y1="14" x2="17" y2="14"></line>
+                    </svg>
+                    <svg v-else width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="rgba(255, 255, 255, 0.62)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                      <rect x="3" y="5" width="18" height="14" rx="3"></rect>
+                      <line x1="7" y1="10" x2="11" y2="10"></line>
+                      <line x1="11" y1="14" x2="17" y2="14"></line>
+                      <line x1="4" y1="20" x2="20" y2="4" stroke="#ffffff"></line>
+                    </svg>
+                  </button>
+                  <button class="live-ctrl-btn" @click="isTheaterWide = !isTheaterWide">
+                    {{ isTheaterWide ? '展开讨论' : '宽屏看PPT' }}
+                  </button>
+                  <button class="live-ctrl-btn" @click="toggleLiveRoomFullscreen">
+                    {{ isFullscreenActive ? '退出全屏' : '全屏' }}
+                  </button>
+                </div>
+              </div>
+            </template>
+          </div>
+
+          <!-- 标题、轻量点赞与主讲人元信息 -->
+          <div class="detail-article-header is-live-room-header">
+            <div class="live-title-action-row">
+              <h1 class="detail-headline">{{ cleanTitle(activeLiveRoom.title) }}</h1>
+              <div class="live-like-anchor">
+                <!-- 连击计数小浮标 -->
+                <span v-if="likeCombo >= 2" :key="likeComboKey" class="like-combo-badge num-tabular">+{{ likeCombo }}</span>
+
+                <!-- 向上飘散的点赞粒子流 -->
+                <div class="like-particles-stage">
+                  <span
+                    v-for="p in likeParticles"
+                    :key="p.id"
+                    class="like-particle"
+                    :class="'is-' + p.kind"
+                    :style="{
+                      '--x1': p.x1 + 'px',
+                      '--x2': p.x2 + 'px',
+                      '--rot': p.rot + 'deg',
+                      '--sc': p.scale,
+                      '--dur': p.dur + 'ms',
+                      color: p.color
+                    }"
+                  >
+                    <svg v-if="p.kind === 'thumb'" width="18" height="18" viewBox="0 0 24 24" fill="currentColor">
+                      <path d="M14 9V5a3 3 0 0 0-3-3l-4 9v11h11.28a2 2 0 0 0 2-1.7l1.38-9a2 2 0 0 0-2-2.3zM7 22H4a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2h3"></path>
+                    </svg>
+                    <svg v-else-if="p.kind === 'heart'" width="17" height="17" viewBox="0 0 24 24" fill="currentColor">
+                      <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"></path>
+                    </svg>
+                    <span v-else class="like-orb-dot" :style="{ background: p.color }"></span>
+                  </span>
+                </div>
+
+                <!-- 点赞扩散涟漪环 -->
+                <span v-for="r in likeRipples" :key="r" class="like-ripple-ring"></span>
+
+                <button
+                  type="button"
+                  class="live-like-pill num-tabular"
+                  :class="{ 'is-liked': isLiked, 'is-bumping': isLikeBumping }"
+                  title="为本场直播点赞"
+                  @click="handleLiveBurstLike"
+                >
+                  <svg v-if="isLiked" width="14" height="14" viewBox="0 0 24 24" fill="currentColor">
+                    <path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z" />
+                  </svg>
+                  <svg v-else width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z" />
+                  </svg>
+                  <span>{{ liveRoomLikeCountLabel }}</span>
+                </button>
+              </div>
+            </div>
+
+            <div class="detail-author-row">
+              <img :src="activeLiveRoom.creatorAvatar" :alt="activeLiveRoom.creator" class="detail-avatar" />
+              <div class="detail-author-meta">
+                <div class="detail-author-name">{{ activeLiveRoom.creator }}</div>
+                <div class="detail-author-sub num-tabular">
+                  <span>{{ activeLiveRoom.creatorTitle }}</span>
+                  <span class="dot-sep">·</span>
+                  <span>{{ activeLiveRoom.columnTag || '实时闭门路演' }}</span>
+                  <span class="dot-sep">·</span>
+                  <span>开播于 {{ activeLiveRoom.scheduledStartTime }}</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- 直播详情（富文本内容区：与后台富文本/Markdown 编辑器打通） -->
+          <div class="detail-minutes-section">
+            <div class="minutes-section-head">
+              <h3 class="minutes-section-title">直播详情</h3>
+            </div>
+
+            <blockquote v-if="activeLiveRoom.summary" class="minutes-summary-quote">
+              {{ activeLiveRoom.summary }}
+            </blockquote>
+
+            <div
+              class="minutes-doc-body"
+              v-html="renderMinutes(activeLiveRoom.minutesMarkdown || defaultLiveDetailMarkdown)"
+            ></div>
+          </div>
+        </div>
+
+        <!-- 右侧：实时直播讨论面板（固定视口高度、内部滚动、输入框吸底；宽屏看PPT时自动折叠） -->
+        <aside v-if="!isTheaterWide" class="detail-side-col is-live-room-side">
+          <div class="live-room-chat-card">
+            <div class="live-chat-head">
+              <div class="live-chat-head-left">
+                <span class="chat-head-title">直播讨论</span>
+                <span class="live-online-chip num-tabular">
+                  <span class="online-pill-dot"></span>{{ liveRoomOnline }}
+                </span>
+              </div>
+
+              <div class="chat-filter-pills" role="group" aria-label="讨论消息筛选">
+                <button
+                  type="button"
+                  :class="['chat-filter-btn', { active: !onlyHostChat }]"
+                  @click="onlyHostChat = false"
+                >
+                  全部
+                </button>
+                <button
+                  type="button"
+                  :class="['chat-filter-btn', { active: onlyHostChat }]"
+                  @click="onlyHostChat = true"
+                >
+                  主讲·小助理
+                </button>
+              </div>
+            </div>
+
+            <div ref="chatListRef" class="live-chat-list">
+              <div
+                v-for="msg in displayedLiveChatMessages"
+                :key="msg.id"
+                class="chat-item is-sidebar-item"
+                :class="{ 'is-host': msg.isHost || msg.isAssistant }"
+              >
+                <span class="chat-av is-sm" :style="{ background: msg.color }">{{ msg.avatarChar }}</span>
+                <div class="chat-body">
+                  <div class="chat-name-row">
+                    <span class="chat-name">{{ msg.name }}</span>
+                    <span v-if="msg.isHost" class="chat-role">主讲</span>
+                    <span v-else-if="msg.isAssistant" class="chat-role is-assistant">小助理</span>
+                    <span class="chat-time num-tabular">{{ msg.time }}</span>
+                  </div>
+                  <div class="chat-text is-sidebar-text">{{ msg.text }}</div>
+                </div>
+              </div>
+              <div v-if="displayedLiveChatMessages.length === 0" class="live-chat-empty">
+                暂无主讲或小助理发言
+              </div>
+            </div>
+
+            <div class="live-chat-input-bar">
+              <input
+                v-model="liveRoomDraft"
+                class="chat-input is-sidebar-input"
+                placeholder="参与讨论，Enter 发送…"
+                maxlength="200"
+                @keyup.enter="sendLiveRoomChat"
+              />
+              <button type="button" class="chat-send is-sidebar-send" @click="sendLiveRoomChat">发送</button>
+            </div>
+          </div>
+        </aside>
+      </div>
+    </div>
+
     <!-- ==================== 视图 B：直播与回放主画廊 ==================== -->
     <div v-else class="live-list-view">
       <!-- 顶部栏：做减法，仅保留标题、权益副标与排期状态预览 -->
       <header class="live-top-bar">
         <div class="top-bar-left">
           <h1 class="live-page-title">直播</h1>
-          <span class="top-bar-divider"></span>
-          <span class="live-page-subtitle">实时闭门路演与投研复盘</span>
         </div>
       </header>
 
@@ -406,7 +792,7 @@
               <!-- 左侧：16:9 演播室实时画面监视器窗口 -->
               <div
                 class="stage-monitor-screen"
-                @click="primaryStageItem.status === 'live' && handleJoinLive(primaryStageItem)"
+                @click="primaryStageItem.status === 'live' ? handleJoinLive(primaryStageItem) : openUpcomingDetail(primaryStageItem)"
               >
                 <img :src="primaryStageItem.cover" :alt="primaryStageItem.title" class="cover-img-fill" />
                 <div class="monitor-vignette-scrim"></div>
@@ -456,7 +842,7 @@
                   <!-- 路演主标题与导读 -->
                   <h2
                     class="stage-main-title"
-                    @click="primaryStageItem.status === 'live' && handleJoinLive(primaryStageItem)"
+                    @click="primaryStageItem.status === 'live' ? handleJoinLive(primaryStageItem) : openUpcomingDetail(primaryStageItem)"
                   >
                     {{ cleanTitle(primaryStageItem.title) }}
                   </h2>
@@ -482,15 +868,30 @@
                       <polyline points="12 5 19 12 12 19"></polyline>
                     </svg>
                   </button>
+                  <button
+                    v-else-if="primaryStageItem.status === 'upcoming'"
+                    class="btn-stage-cta is-reminder"
+                    :class="{ 'is-reminded': isReminded(primaryStageItem.id) }"
+                    @click="toggleScheduleReminder(primaryStageItem)"
+                  >
+                    <svg v-if="isReminded(primaryStageItem.id)" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                      <polyline points="20 6 9 17 4 12"></polyline>
+                    </svg>
+                    <svg v-else width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                      <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path>
+                      <path d="M13.73 21a2 2 0 0 1-3.46 0"></path>
+                    </svg>
+                    <span>{{ isReminded(primaryStageItem.id) ? '已预约开播提醒' : '开播提醒' }}</span>
+                  </button>
                 </div>
               </div>
             </div>
 
-            <!-- 右侧：同色系暗金演播室排期看板（与左卡视觉浑然一体，双行宽幅排期卡展示完整标题） -->
+            <!-- 右侧：排期时间轴面板（去线框方盒、释放双行完整标题、强化下一场视觉重心） -->
             <div class="stage-schedule-col">
               <div class="schedule-col-head">
                 <div class="schedule-head-left">
-                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#34d399" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                  <svg class="schedule-cal-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                     <rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect>
                     <line x1="16" y1="2" x2="16" y2="6"></line>
                     <line x1="8" y1="2" x2="8" y2="6"></line>
@@ -500,40 +901,39 @@
                 </div>
               </div>
 
-              <div class="schedule-calendar-list">
+              <div class="schedule-timeline-list">
                 <div
                   v-for="(item, idx) in timelineUpcomingItems"
                   :key="item.id"
-                  class="schedule-calendar-card"
-                  :class="{ 'is-first-item': idx === 0 }"
+                  class="schedule-timeline-item"
+                  :class="{ 'is-next': idx === 0 }"
                   @click="openUpcomingDetail(item)"
                 >
-                  <!-- 左侧：专属双层磨砂日历徽章（上日期、下时间） -->
-                  <div class="cal-date-box num-tabular">
-                    <span class="cal-date-md">{{ getScheduleDatePart(item.scheduledStartTime) }}</span>
-                    <span class="cal-date-hm">{{ getScheduleTimePart(item.scheduledStartTime) }}</span>
+                  <div class="tl-rail" aria-hidden="true">
+                    <span class="tl-dot"></span>
+                    <span v-if="idx < timelineUpcomingItems.length - 1" class="tl-line"></span>
                   </div>
 
-                  <!-- 右侧：路演议题、主讲人及查看预告交互 -->
-                  <div class="cal-event-body">
-                    <h4 class="cal-event-title" :title="item.title">
+                  <div class="tl-card">
+                    <div class="tl-meta-row num-tabular">
+                      <span class="tl-datetime">
+                        {{ getScheduleDatePart(item.scheduledStartTime) }} {{ getScheduleTimePart(item.scheduledStartTime) }}
+                      </span>
+                      <svg class="tl-hover-chevron" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                        <polyline points="9 18 15 12 9 6"></polyline>
+                      </svg>
+                    </div>
+
+                    <h4 class="tl-title" :title="cleanTitle(item.title)">
                       {{ cleanTitle(item.title) }}
                     </h4>
 
-                    <div class="cal-event-meta">
-                      <div class="cal-speaker-chip">
+                    <div class="tl-speaker-row">
+                      <div class="tl-speaker-chip">
                         <img v-if="item.creatorAvatar" :src="item.creatorAvatar" :alt="item.creator" class="cal-host-avatar" />
                         <span class="cal-host-name">{{ item.creator }}</span>
-                        <span v-if="item.columnTag" class="cal-tag-pill">· {{ item.columnTag }}</span>
                       </div>
-
-                      <div class="cal-action-hint">
-                        <span>预告</span>
-                        <svg class="action-arrow" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
-                          <line x1="5" y1="12" x2="19" y2="12"></line>
-                          <polyline points="12 5 19 12 12 19"></polyline>
-                        </svg>
-                      </div>
+                      <span v-if="item.columnTag" class="tl-bottom-tag">{{ item.columnTag }}</span>
                     </div>
                   </div>
                 </div>
@@ -569,7 +969,7 @@
                 </span>
               </div>
               <div class="monitor-bottom-hud num-tabular">
-                <span>{{ spotlightMode === 'featured_replay' ? `高清云录制 · ${spotlightBannerItem.recordDuration || '01:38:00'}` : '腾讯会议闭门路演' }}</span>
+                <span>{{ spotlightMode === 'featured_replay' ? `高清云录制 · ${spotlightBannerItem.recordDuration || '01:38:00'}` : '腾讯云高清直播' }}</span>
               </div>
               <div class="thumb-play-hover">
                 <div class="play-glass-btn">
@@ -612,55 +1012,73 @@
 
         <!-- ==================== 2. 往期回放画廊（3 列 16:9 封面卡片，与上方严丝合缝对齐） ==================== -->
         <section class="replay-gallery-section">
-          <!-- 归位后的回放专属工具栏：标题 + 一体化分段槽 + 分类筛选 + 搜索 -->
-          <div class="gallery-toolbar-bar">
-            <div class="gallery-toolbar-left">
-              <div class="gallery-title-wrap">
-                <h2 class="gallery-title">往期回放</h2>
-              </div>
-              <nav class="view-segment-nav">
-                <button
-                  :class="['seg-btn', { active: activeTab === 'all' }]"
-                  @click="activeTab = 'all'"
-                >
-                  <span>全部</span>
-                  <span class="seg-count num-tabular">{{ shelfReplays.length }}</span>
-                </button>
-                <button
-                  :class="['seg-btn', { active: activeTab === 'free7d' }]"
-                  @click="activeTab = 'free7d'"
-                >
-                  <span>7天内限免</span>
-                  <span class="seg-count num-tabular">{{ free7dCount }}</span>
-                </button>
-                <button
-                  :class="['seg-btn', { active: activeTab === 'paid' }]"
-                  @click="activeTab = 'paid'"
-                >
-                  <span>往期单购</span>
-                  <span class="seg-count num-tabular">{{ paidAfter7dCount }}</span>
-                </button>
-                <button
-                  :class="['seg-btn', { active: activeTab === 'unlocked' }]"
-                  @click="activeTab = 'unlocked'"
-                >
-                  <span>我可观看</span>
-                  <span class="seg-count num-tabular">{{ unlockedCount }}</span>
-                </button>
-              </nav>
-            </div>
+          <div class="gallery-section-head">
+            <h2 class="gallery-title">往期回放</h2>
+          </div>
+
+          <div class="gallery-filter-bar">
+            <nav class="category-tabs-nav" aria-label="回放内容分类">
+              <button
+                type="button"
+                :class="['cat-tab-btn', { active: selectedCategory === '' }]"
+                @click="selectedCategory = ''"
+              >
+                全部
+              </button>
+              <button
+                v-for="cat in appState.liveCategories"
+                :key="cat"
+                type="button"
+                :class="['cat-tab-btn', { active: selectedCategory === cat }]"
+                @click="selectedCategory = cat"
+              >
+                {{ cat }}
+              </button>
+            </nav>
 
             <div class="gallery-toolbar-right">
-              <div class="clean-select-wrap">
-                <select v-model="selectedColumnTag" class="clean-select">
-                  <option value="">全部分类</option>
-                  <option v-for="cat in appState.liveCategories" :key="cat" :value="cat">
-                    {{ cat }}
-                  </option>
-                </select>
-                <svg class="select-chevron" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-                  <polyline points="6 9 12 15 18 9"></polyline>
-                </svg>
+              <div ref="accessMenuRef" class="clean-select-wrap">
+                <button
+                  type="button"
+                  class="clean-select-btn"
+                  aria-haspopup="listbox"
+                  :aria-expanded="isAccessMenuOpen"
+                  aria-label="权益筛选"
+                  @click="isAccessMenuOpen = !isAccessMenuOpen"
+                >
+                  <span>{{ currentAccessLabel }}</span>
+                  <svg
+                    class="select-chevron-icon"
+                    :class="{ 'is-open': isAccessMenuOpen }"
+                    width="12"
+                    height="12"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2.2"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                  >
+                    <polyline points="6 9 12 15 18 9"></polyline>
+                  </svg>
+                </button>
+
+                <div v-if="isAccessMenuOpen" class="clean-select-menu" role="listbox">
+                  <button
+                    v-for="opt in accessOptions"
+                    :key="opt.value"
+                    type="button"
+                    role="option"
+                    :aria-selected="accessFilter === opt.value"
+                    :class="['clean-select-option', { active: accessFilter === opt.value }]"
+                    @click="selectAccessFilter(opt.value)"
+                  >
+                    <span>{{ opt.label }}</span>
+                    <svg v-if="accessFilter === opt.value" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                      <polyline points="20 6 9 17 4 12"></polyline>
+                    </svg>
+                  </button>
+                </div>
               </div>
 
               <div class="clean-search-wrap">
@@ -672,9 +1090,9 @@
                   v-model="searchQuery"
                   type="text"
                   class="clean-search-input"
-                  placeholder="搜索议题或主讲人"
+                  placeholder="搜索主题"
                 />
-                <button v-if="searchQuery" class="btn-clear-q" @click="searchQuery = ''">✕</button>
+                <button v-if="searchQuery" type="button" class="btn-clear-q" @click="searchQuery = ''">✕</button>
               </div>
             </div>
           </div>
@@ -783,12 +1201,12 @@
       <div
         v-if="purchasingReplay"
         class="checkout-backdrop"
-        @click.self="purchasingReplay = null"
+        @click.self="closePurchaseModal"
       >
         <div class="checkout-dialog">
           <div class="checkout-top">
             <h3 class="checkout-heading">解锁单场直播回放</h3>
-            <button class="btn-close-dialog" @click="purchasingReplay = null">✕</button>
+            <button class="btn-close-dialog" :disabled="isPaying" @click="closePurchaseModal">✕</button>
           </div>
 
           <div class="checkout-content">
@@ -812,12 +1230,17 @@
             </div>
 
             <p class="checkout-rule-tip">
-              本场回放上架已满 {{ purchasingReplay.daysSinceShelf }} 天（超过 7 天会员免费期），单场购买后账号永久有效，包含完整高清回放与核心会议纪要。
+              {{
+                isWithin7Days(purchasingReplay)
+                  ? `本场回放尚在上架 7 天会员免费期内（上架第 ${purchasingReplay.daysSinceShelf || 1} 天），开通会员即可免费观看；单场购买后账号永久有效，包含完整高清回放与核心会议纪要。`
+                  : `本场回放上架已满 ${purchasingReplay.daysSinceShelf} 天（超过 7 天会员免费期），单场购买后账号永久有效，包含完整高清回放与核心会议纪要。`
+              }}
             </p>
 
             <div class="payment-Channel-row">
               <button
                 :class="['channel-option', { selected: payMethod === 'wechat' }]"
+                :disabled="isPaying"
                 @click="payMethod = 'wechat'"
               >
                 <span class="channel-dot"></span>
@@ -825,6 +1248,7 @@
               </button>
               <button
                 :class="['channel-option', { selected: payMethod === 'alipay' }]"
+                :disabled="isPaying"
                 @click="payMethod = 'alipay'"
               >
                 <span class="channel-dot"></span>
@@ -834,9 +1258,9 @@
           </div>
 
           <div class="checkout-actions">
-            <button class="btn-dialog-cancel" @click="purchasingReplay = null">取消</button>
-            <button class="btn-dialog-confirm num-tabular" @click="confirmPurchaseReplay">
-              确认支付 ¥{{ purchasingReplay.replayPrice || 49 }}
+            <button class="btn-dialog-cancel" :disabled="isPaying" @click="closePurchaseModal">取消</button>
+            <button class="btn-dialog-confirm num-tabular" :disabled="isPaying" @click="confirmPurchaseReplay">
+              {{ isPaying ? `正在通过${payMethod === 'wechat' ? '微信' : '支付宝'}支付…` : `确认支付 ¥${purchasingReplay.replayPrice || 49}` }}
             </button>
           </div>
         </div>
@@ -846,7 +1270,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed } from 'vue';
+import { ref, computed, reactive, nextTick, onMounted, onBeforeUnmount } from 'vue';
 import { appState, actions } from '@/stores/community';
 import { renderMarkdown } from '@/utils/markdown';
 import type { TencentMeetingRecord } from '@/types';
@@ -899,11 +1323,11 @@ const primaryStageItem = computed<TencentMeetingRecord | null>(() => {
   return null;
 });
 
-// 右侧排期列表
+// 右侧排期列表（固定高度内可滚动展示全部后续排期）
 const timelineUpcomingItems = computed<TencentMeetingRecord[]>(() => {
   if (!primaryStageItem.value) return [];
   const allScheduled = [...effectiveLiveList.value, ...effectiveUpcomingList.value];
-  return allScheduled.filter(item => item.id !== primaryStageItem.value?.id).slice(0, 3);
+  return allScheduled.filter(item => item.id !== primaryStageItem.value?.id);
 });
 
 // 已上架回放列表（后台下架后 C 端不再展示）
@@ -926,25 +1350,33 @@ const canWatchReplay = (m: TencentMeetingRecord) => {
   return false;
 };
 
-// 分类计数
-const free7dCount = computed(() => shelfReplays.value.filter(m => isWithin7Days(m)).length);
-const paidAfter7dCount = computed(() => shelfReplays.value.filter(m => !isWithin7Days(m)).length);
-const unlockedCount = computed(() => shelfReplays.value.filter(m => canWatchReplay(m)).length);
-
-// 顶部筛选与搜索
-const activeTab = ref<'all' | 'free7d' | 'paid' | 'unlocked'>('all');
-const selectedColumnTag = ref('');
+// 顶部筛选与搜索（一级按内容分类，右侧按权益类型与关键词过滤）
+const selectedCategory = ref('');
+const accessFilter = ref<'all' | 'free7d' | 'unlocked'>('all');
+const isAccessMenuOpen = ref(false);
+const accessMenuRef = ref<HTMLElement | null>(null);
+const accessOptions: Array<{ value: 'all' | 'free7d' | 'unlocked'; label: string }> = [
+  { value: 'all', label: '全部' },
+  { value: 'free7d', label: '7天内限免' },
+  { value: 'unlocked', label: '已解锁' },
+];
+const currentAccessLabel = computed(
+  () => accessOptions.find(opt => opt.value === accessFilter.value)?.label || '全部'
+);
+const selectAccessFilter = (val: 'all' | 'free7d' | 'unlocked') => {
+  accessFilter.value = val;
+  isAccessMenuOpen.value = false;
+};
 const searchQuery = ref('');
 
 const filteredReplays = computed(() => {
   return shelfReplays.value.filter(m => {
-    if (activeTab.value === 'free7d' && !isWithin7Days(m)) return false;
-    if (activeTab.value === 'paid' && isWithin7Days(m)) return false;
-    if (activeTab.value === 'unlocked' && !canWatchReplay(m)) return false;
-
-    if (selectedColumnTag.value && m.columnTag !== selectedColumnTag.value) {
+    if (selectedCategory.value && m.columnTag !== selectedCategory.value) {
       return false;
     }
+
+    if (accessFilter.value === 'free7d' && !isWithin7Days(m)) return false;
+    if (accessFilter.value === 'unlocked' && !m.isPurchased) return false;
 
     if (searchQuery.value.trim()) {
       const q = searchQuery.value.trim().toLowerCase();
@@ -958,15 +1390,20 @@ const filteredReplays = computed(() => {
 });
 
 const galleryReplays = computed(() => {
-  if (spotlightMode.value === 'featured_replay' && spotlightBannerItem.value && activeTab.value === 'all' && !selectedColumnTag.value && !searchQuery.value.trim()) {
+  const isDefaultFilter =
+    !selectedCategory.value &&
+    accessFilter.value === 'all' &&
+    !searchQuery.value.trim();
+  if (spotlightMode.value === 'featured_replay' && spotlightBannerItem.value && isDefaultFilter) {
     return filteredReplays.value.filter(r => r.id !== spotlightBannerItem.value?.id);
   }
   return filteredReplays.value;
 });
 
 const resetReplayFilters = () => {
-  activeTab.value = 'all';
-  selectedColumnTag.value = '';
+  selectedCategory.value = '';
+  accessFilter.value = 'all';
+  isAccessMenuOpen.value = false;
   searchQuery.value = '';
 };
 
@@ -990,8 +1427,8 @@ const getScheduleDatePart = (dt: string) => {
   if (!dt) return '';
   const match = dt.match(/(?:(\d{4})-)?0?(\d{1,2})-0?(\d{1,2})/);
   if (match) {
-    const [, , m, d] = match;
-    return `${m}月${d}日`;
+    const [, y, m, d] = match;
+    return y ? `${y}年${m}月${d}日` : `${m}月${d}日`;
   }
   return dt.split(' ')[0] || '';
 };
@@ -1000,19 +1437,43 @@ const getScheduleTimePart = (dt: string) => {
   return dt.split(' ')[1] || '20:00';
 };
 
-// 进入直播间：会员点击后复制会议号并跳转腾讯会议入会链接
+// 进入直播间：已开播场次打开直播间内页视图；未开播场次打开预告详情
 const handleJoinLive = (m: TencentMeetingRecord) => {
   if (!hasMemberPrivilege.value) {
-    actions.requireVip('实时直播为会员权益，开通后即可进入腾讯会议参会');
+    actions.requireVip('实时直播为会员权益，开通后即可进入直播间参会');
     return;
   }
-  const cleanCode = m.meetingCode.replace(/\s+/g, '');
-  if (navigator.clipboard) {
-    navigator.clipboard.writeText(cleanCode);
+  if (m.status === 'live') {
+    openLiveRoom(m);
+  } else {
+    openUpcomingDetail(m);
   }
-  actions.showToast(`会议号 ${m.meetingCode} 已复制，正在跳转腾讯会议...`);
-  if (m.joinUrl) {
-    window.open(m.joinUrl, '_blank');
+};
+
+// 开播提醒预约（预告卡 / 预告详情页共用，mock 状态驱动）
+const reminderMap = reactive<Record<string, boolean>>({});
+const isReminded = (id: string) => !!reminderMap[id];
+
+const toggleScheduleReminder = (m: TencentMeetingRecord) => {
+  if (reminderMap[m.id]) {
+    reminderMap[m.id] = false;
+    actions.showToast('已取消本场的开播提醒');
+  } else {
+    reminderMap[m.id] = true;
+    actions.showToast(`已预约「${cleanTitle(m.title)}」开播提醒，开播前 15 分钟通知您`);
+  }
+};
+
+// 预告分享：复制分享文案（mock 演示）
+const shareUpcoming = (m: TencentMeetingRecord) => {
+  const shareText = `「${cleanTitle(m.title)}」将于 ${formatShortDateTime(m.scheduledStartTime)} 开播，邀你一起参会`;
+  if (navigator.clipboard?.writeText) {
+    navigator.clipboard
+      .writeText(shareText)
+      .then(() => actions.showToast('分享文案已复制，快发给好友一起参会吧'))
+      .catch(() => actions.showToast('分享文案已生成，快发给好友一起参会吧'));
+  } else {
+    actions.showToast('分享文案已生成，快发给好友一起参会吧');
   }
 };
 
@@ -1023,7 +1484,27 @@ const playbackSpeed = ref(1.0);
 const isSpeedMenuOpen = ref(false);
 const videoStageRef = ref<HTMLElement | null>(null);
 
-// 全屏观看：对播放器容器切换浏览器全屏
+// 全屏观看：对播放器容器切换浏览器全屏（全屏状态全局同步，供回放/直播间按钮切换图标）
+const isFullscreenActive = ref(false);
+const syncFullscreenState = () => {
+  isFullscreenActive.value = !!document.fullscreenElement;
+};
+const handleDocumentClick = (e: MouseEvent) => {
+  if (isAccessMenuOpen.value && accessMenuRef.value && !accessMenuRef.value.contains(e.target as Node)) {
+    isAccessMenuOpen.value = false;
+  }
+};
+onMounted(() => {
+  document.addEventListener('fullscreenchange', syncFullscreenState);
+  document.addEventListener('click', handleDocumentClick);
+});
+onBeforeUnmount(() => {
+  document.removeEventListener('fullscreenchange', syncFullscreenState);
+  document.removeEventListener('click', handleDocumentClick);
+  if (likeBumpTimer) clearTimeout(likeBumpTimer);
+  if (likeComboTimer) clearTimeout(likeComboTimer);
+});
+
 const toggleFullscreen = () => {
   const el = videoStageRef.value;
   if (!el) return;
@@ -1062,6 +1543,221 @@ const closeUpcomingDetail = () => {
   activeUpcoming.value = null;
 };
 
+// ==================== 视图 A3：直播间内页（直播中，mock 数据驱动） ====================
+const activeLiveRoom = ref<TencentMeetingRecord | null>(null);
+const isLivePlaying = ref(false);
+const isTheaterWide = ref(false);
+
+const openLiveRoom = (m: TencentMeetingRecord) => {
+  activeLiveRoom.value = m;
+  activeUpcoming.value = null;
+  activeReplay.value = null;
+  onlyHostChat.value = false;
+  isLivePlaying.value = false;
+  isTheaterWide.value = false;
+  isQualityMenuOpen.value = false;
+  if (pageRootRef.value) {
+    pageRootRef.value.scrollTop = 0;
+  }
+};
+
+const closeLiveRoom = () => {
+  activeLiveRoom.value = null;
+};
+
+// 直播间展示数据（mock）
+const liveRoomOnline = ref(685);
+const liveRoomStartedMinutes = ref(42);
+const isLiked = ref(false);
+const liveRoomLikeCount = ref(1286);
+const liveRoomLikeCountLabel = computed(() => liveRoomLikeCount.value.toLocaleString('en-US'));
+
+// ===== 直播点赞连击特效（与移动端一致：粒子飘散 + 涟漪 + 按钮弹跳 + 连击计数） =====
+interface LikeParticle {
+  id: number;
+  kind: 'thumb' | 'heart' | 'orb';
+  color: string;
+  x1: number;
+  x2: number;
+  rot: number;
+  scale: string;
+  dur: number;
+}
+
+const likeParticles = ref<LikeParticle[]>([]);
+const likeRipples = ref<number[]>([]);
+const isLikeBumping = ref(false);
+const likeCombo = ref(0);
+const likeComboKey = ref(0);
+let likeBumpTimer: ReturnType<typeof setTimeout> | undefined;
+let likeComboTimer: ReturnType<typeof setTimeout> | undefined;
+let particleSeq = 0;
+
+const PRAISE_COLORS = ['#10b981', '#059669', '#f59e0b', '#f43f5e', '#0ea5e9'];
+
+const spawnLikeEffects = () => {
+  const rippleId = ++particleSeq;
+  likeRipples.value.push(rippleId);
+  if (likeRipples.value.length > 4) likeRipples.value.shift();
+  setTimeout(() => {
+    const idx = likeRipples.value.indexOf(rippleId);
+    if (idx > -1) likeRipples.value.splice(idx, 1);
+  }, 520);
+
+  const mainKind = particleSeq % 2 === 0 ? 'thumb' : 'heart';
+  const colorA = PRAISE_COLORS[particleSeq % PRAISE_COLORS.length];
+  const colorB = PRAISE_COLORS[(particleSeq + 2) % PRAISE_COLORS.length];
+
+  const batch: LikeParticle[] = [
+    {
+      id: ++particleSeq,
+      kind: mainKind,
+      color: colorA,
+      x1: Math.round((Math.random() - 0.5) * 28),
+      x2: Math.round((Math.random() - 0.65) * 44),
+      rot: Math.round((Math.random() - 0.5) * 28),
+      scale: (0.92 + Math.random() * 0.24).toFixed(2),
+      dur: 1150 + Math.round(Math.random() * 260)
+    },
+    {
+      id: ++particleSeq,
+      kind: 'orb',
+      color: colorB,
+      x1: Math.round((Math.random() - 0.5) * 34),
+      x2: Math.round((Math.random() - 0.55) * 50),
+      rot: 0,
+      scale: (0.75 + Math.random() * 0.35).toFixed(2),
+      dur: 980 + Math.round(Math.random() * 240)
+    }
+  ];
+
+  likeParticles.value.push(...batch);
+  if (likeParticles.value.length > 24) {
+    likeParticles.value.splice(0, likeParticles.value.length - 24);
+  }
+
+  batch.forEach(p => {
+    setTimeout(() => {
+      const idx = likeParticles.value.findIndex(item => item.id === p.id);
+      if (idx > -1) likeParticles.value.splice(idx, 1);
+    }, p.dur + 80);
+  });
+};
+
+const handleLiveBurstLike = () => {
+  isLiked.value = true;
+  liveRoomLikeCount.value += 1;
+
+  // 按钮弹性反馈
+  isLikeBumping.value = false;
+  setTimeout(() => {
+    isLikeBumping.value = true;
+  }, 10);
+  if (likeBumpTimer) clearTimeout(likeBumpTimer);
+  likeBumpTimer = setTimeout(() => {
+    isLikeBumping.value = false;
+  }, 300);
+
+  // 连击计数
+  likeCombo.value += 1;
+  likeComboKey.value += 1;
+  if (likeComboTimer) clearTimeout(likeComboTimer);
+  likeComboTimer = setTimeout(() => {
+    likeCombo.value = 0;
+  }, 1100);
+
+  spawnLikeEffects();
+};
+
+const defaultLiveDetailMarkdown = `### 直播内容导览
+
+1. **核心观点梳理**：结合最新宏观与产业高频数据，拆解本场核心议题的逻辑主线。
+2. **持仓与应对策略**：给出明确的观察指标、风险边界与仓位管理参考。
+3. **直播间实时互动**：欢迎在右侧讨论区留下问题，主讲人将在分享间隙及答疑环节集中回应。
+
+> 直播采用腾讯云高清推流，直播结束后将自动生成高清回放与完整文字纪要。`;
+
+// 直播间控制条：清晰度 / 全屏（mock 演示）
+const liveQualityOptions = ['标清 720P', '高清 1080P'];
+const liveQuality = ref(liveQualityOptions[0]);
+const isQualityMenuOpen = ref(false);
+const selectLiveQuality = (q: string) => {
+  liveQuality.value = q;
+  isQualityMenuOpen.value = false;
+  actions.showToast(`直播画质已切换至 ${q}`);
+};
+
+const liveStageRef = ref<HTMLElement | null>(null);
+const toggleLiveRoomFullscreen = () => {
+  const el = liveStageRef.value;
+  if (!el) return;
+  if (document.fullscreenElement) {
+    document.exitFullscreen();
+  } else if (el.requestFullscreen) {
+    el.requestFullscreen();
+  }
+};
+
+// 直播讨论 mock 评论
+interface LiveRoomChatMessage {
+  id: string;
+  name: string;
+  avatarChar: string;
+  color: string;
+  time: string;
+  text: string;
+  likes: number;
+  isLiked?: boolean;
+  isHost?: boolean;
+  isAssistant?: boolean;
+}
+
+const onlyHostChat = ref(false);
+
+const liveRoomChatMessages = ref<LiveRoomChatMessage[]>([
+  { id: 'chat-0', name: '小助理-安安', avatarChar: '助', color: '#2563eb', time: '20:00', likes: 16, isAssistant: true, text: '欢迎进入直播间，本场 PPT 配套数据表已上传专栏，有任何问题直接发在讨论区，我会整理精选提问给主讲老师~' },
+  { id: 'chat-1', name: '岚姐', avatarChar: '岚', color: '#64748b', time: '20:12', likes: 12, text: '主播，科创 50 这波回踩到均线附近，是可以开始分批接了吗？' },
+  { id: 'chat-2', name: '老林说宏观', avatarChar: '林', color: '#10b981', time: '20:14', likes: 30, isHost: true, text: '分批可以，但注意节奏。我刚在 PPT 第 6 页讲了支撑位判断，稍后复盘结束集中回答仓位问题。' },
+  { id: 'chat-3', name: '森林', avatarChar: '森', color: '#f59e0b', time: '20:15', likes: 8, text: '北向今天净流出主要集中在消费吗？' },
+  { id: 'chat-4', name: '禾木', avatarChar: '禾', color: '#ec4899', time: '20:18', likes: 21, text: '期待下周的板块机会直播，算力这期已经看了三遍回放。' },
+]);
+
+const displayedLiveChatMessages = computed(() =>
+  onlyHostChat.value
+    ? liveRoomChatMessages.value.filter(msg => msg.isHost || msg.isAssistant)
+    : liveRoomChatMessages.value
+);
+
+// 直播弹幕开关与浮层内容（与移动端一致：取最新 2 条讨论）
+const danmuEnabled = ref(true);
+const liveDanmuMessages = computed(() => liveRoomChatMessages.value.slice(-2));
+
+const liveRoomDraft = ref('');
+const chatListRef = ref<HTMLElement | null>(null);
+
+const sendLiveRoomChat = () => {
+  const text = liveRoomDraft.value.trim();
+  if (!text) return;
+  const meName = appState.user.name || '我';
+  liveRoomChatMessages.value.push({
+    id: `chat-me-${Date.now()}`,
+    name: meName,
+    avatarChar: meName.slice(0, 1),
+    color: '#2b84c7',
+    time: new Date().toTimeString().slice(0, 5),
+    likes: 0,
+    text,
+  });
+  liveRoomDraft.value = '';
+  onlyHostChat.value = false;
+  nextTick(() => {
+    const el = chatListRef.value;
+    if (el) {
+      el.scrollTop = el.scrollHeight;
+    }
+  });
+};
+
 const toggleVideoPlay = () => {
   isVideoPlaying.value = !isVideoPlaying.value;
 };
@@ -1080,34 +1776,61 @@ const seekProgress = (e: MouseEvent) => {
 // 单场购买收银台
 const purchasingReplay = ref<TencentMeetingRecord | null>(null);
 const payMethod = ref<'wechat' | 'alipay'>('wechat');
+const isPaying = ref(false);
 
 const openPurchaseModal = (rep: TencentMeetingRecord) => {
+  payMethod.value = 'wechat';
   purchasingReplay.value = rep;
 };
 
-const confirmPurchaseReplay = () => {
-  if (!purchasingReplay.value) return;
-  const target = purchasingReplay.value;
-  actions.purchaseMeetingReplay(target.id);
+const closePurchaseModal = () => {
+  if (isPaying.value) return;
   purchasingReplay.value = null;
-  activeReplay.value = target;
-  isVideoPlaying.value = true;
+};
+
+const confirmPurchaseReplay = () => {
+  if (!purchasingReplay.value || isPaying.value) return;
+  const target = purchasingReplay.value;
+  isPaying.value = true;
+  // 模拟拉起微信/支付宝支付：1 秒后回调支付成功
+  setTimeout(() => {
+    actions.purchaseMeetingReplay(target.id);
+    isPaying.value = false;
+    purchasingReplay.value = null;
+    activeReplay.value = target;
+    isVideoPlaying.value = true;
+    if (pageRootRef.value) {
+      pageRootRef.value.scrollTop = 0;
+    }
+  }, 1000);
 };
 </script>
 
 <style scoped>
-/* 整体容器：统一纯白画布 */
+/* 整体容器：统一纯白画布 + 直播页专属精致色彩与材质变量 */
 .live-page-root {
+  --live-jade: #0d7a5f;
+  --live-jade-hover: #0a634d;
+  --live-jade-soft: rgba(13, 122, 95, 0.08);
+  --live-gold: #9a6d1f;
+  --live-gold-soft: rgba(184, 134, 43, 0.1);
+  --live-gold-border: rgba(184, 134, 43, 0.24);
+  --live-ink: #0f172a;
+  --live-ink-2: #475569;
+  --live-ink-3: #8c99ab;
+  --live-hairline: rgba(15, 23, 42, 0.07);
+  --live-surface-soft: #f6f8f8;
+
   width: 100%;
   height: 100%;
   background: #ffffff;
   border-radius: 8px;
   overflow-y: auto;
   scrollbar-width: thin;
-  scrollbar-color: #e2e8f0 transparent;
+  scrollbar-color: rgba(15, 23, 42, 0.14) transparent;
 }
 
-/* ==================== 1. 顶部栏（做减法，清爽通透 + 权益微章） ==================== */
+/* ==================== 1. 顶部栏（克制呼吸感 + 极细空气分割线） ==================== */
 .live-top-bar {
   position: sticky;
   top: 0;
@@ -1117,10 +1840,10 @@ const confirmPurchaseReplay = () => {
   justify-content: space-between;
   gap: 16px;
   padding: 15px 36px;
-  background: rgba(255, 255, 255, 0.92);
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
-  border-bottom: 1px solid #f1f5f9;
+  background: rgba(255, 255, 255, 0.88);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border-bottom: 1px solid var(--live-hairline);
 }
 
 .top-bar-left {
@@ -1131,25 +1854,12 @@ const confirmPurchaseReplay = () => {
 }
 
 .live-page-title {
-  font-size: 18px;
+  font-size: 17px;
   font-weight: 700;
-  color: #0f172a;
+  color: var(--live-ink);
   margin: 0;
-  letter-spacing: -0.3px;
+  letter-spacing: -0.02em;
 }
-
-.top-bar-divider {
-  width: 1px;
-  height: 13px;
-  background: #cbd5e1;
-}
-
-.live-page-subtitle {
-  font-size: 12.5px;
-  color: #64748b;
-  font-weight: 400;
-}
-
 
 .select-chevron {
   position: absolute;
@@ -1161,38 +1871,52 @@ const confirmPurchaseReplay = () => {
 
 /* ==================== 主体内容容器 ==================== */
 .live-content-body {
-  padding: 26px 36px 56px;
+  padding: 24px 36px 56px;
   display: flex;
   flex-direction: column;
-  gap: 36px;
+  gap: 34px;
 }
 
-/* ==================== 顶部主次舞台（左跨2列暗金演播室监视器控制台 + 右跨1列同色系暗金排期看板） ==================== */
+/* ==================== 顶部主次舞台（左跨2列深邃演播室控制台 + 右跨1列轻材质排期看板） ==================== */
 .spotlight-grid-layout {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
   gap: 18px;
   align-items: stretch;
-  min-height: 278px;
+  min-height: 280px;
 }
 
-/* 左侧占 2 列的主导播台：左 280px 实况监视器窗 + 右 1fr 宽敞参会席（避免百分比+gap溢出挤压） */
+/* 左侧占 2 列的主导播台：深墨石板渐变 + 墨玉/暗金微环境光 + 1px 顶部高光 */
 .stage-main-card {
   grid-column: span 2;
   position: relative;
   border-radius: 14px;
   overflow: hidden;
   background:
-    radial-gradient(circle at 88% 12%, rgba(16, 185, 129, 0.1), transparent 48%),
-    linear-gradient(145deg, #0f172a 0%, #162032 100%);
+    radial-gradient(ellipse 58% 72% at 92% 6%, rgba(16, 152, 118, 0.2), transparent 62%),
+    radial-gradient(circle at 10% 100%, rgba(217, 166, 72, 0.08), transparent 44%),
+    linear-gradient(135deg, #131f28 0%, #172731 52%, #111b23 100%);
   border: 1px solid rgba(255, 255, 255, 0.08);
+  box-shadow:
+    0 18px 36px -20px rgba(10, 20, 28, 0.45),
+    0 4px 12px -6px rgba(10, 20, 28, 0.22),
+    inset 0 1px 0 rgba(255, 255, 255, 0.12);
   display: grid;
   grid-template-columns: 280px minmax(0, 1fr);
   padding: 20px 24px;
   gap: 24px;
   align-items: stretch;
-  min-height: 278px;
+  min-height: 280px;
   cursor: pointer;
+  transition: box-shadow 0.28s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.28s ease;
+}
+
+.stage-main-card:hover {
+  border-color: rgba(255, 255, 255, 0.13);
+  box-shadow:
+    0 22px 42px -20px rgba(10, 20, 28, 0.52),
+    0 6px 16px -6px rgba(10, 20, 28, 0.26),
+    inset 0 1px 0 rgba(255, 255, 255, 0.16);
 }
 
 .stage-main-card.is-full-span,
@@ -1201,17 +1925,27 @@ const confirmPurchaseReplay = () => {
   grid-template-columns: 320px minmax(0, 1fr);
 }
 
-/* 左侧：16:9 演播室实况监视器画面窗 */
+/* 左侧：16:9 演播室实况监视器画面窗（极细高光内框 + 柔和暗角收口） */
 .stage-monitor-screen {
   position: relative;
   border-radius: 10px;
   overflow: hidden;
-  background: #020617;
-  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: #0b131a;
+  box-shadow: 0 10px 24px -10px rgba(2, 6, 12, 0.55);
   display: flex;
   align-items: center;
   justify-content: center;
-  min-height: 236px;
+  min-height: 238px;
+}
+
+.stage-monitor-screen::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.14);
+  pointer-events: none;
+  z-index: 3;
 }
 
 .stage-backdrop-img {
@@ -1221,22 +1955,24 @@ const confirmPurchaseReplay = () => {
   height: 100%;
   object-fit: cover;
   object-position: center;
-  transition: transform 0.5s cubic-bezier(0.16, 1, 0.3, 1);
+  transition: transform 0.55s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
-.stage-main-card:hover .stage-backdrop-img {
-  transform: scale(1.04);
+.stage-main-card:hover .stage-backdrop-img,
+.stage-main-card:hover .stage-monitor-screen .cover-img-fill {
+  transform: scale(1.03);
 }
 
 .monitor-vignette-scrim {
   position: absolute;
   inset: 0;
   background:
-    linear-gradient(180deg, rgba(2, 6, 23, 0.46) 0%, rgba(2, 6, 23, 0.06) 45%, rgba(2, 6, 23, 0.72) 100%);
+    radial-gradient(circle at 50% 45%, transparent 45%, rgba(5, 10, 16, 0.28) 100%),
+    linear-gradient(180deg, rgba(5, 10, 16, 0.42) 0%, rgba(5, 10, 16, 0.04) 44%, rgba(5, 10, 16, 0.62) 100%);
   pointer-events: none;
 }
 
-/* 监视器左上角磨砂黑曜石信号 HUD（克制高级，仅用呼吸红点提示直播状态） */
+/* 监视器左上角磨砂黑曜石信号 HUD（克制高透毛玻璃 + 呼吸扩散红点） */
 .monitor-live-hud {
   position: absolute;
   top: 11px;
@@ -1249,41 +1985,51 @@ const confirmPurchaseReplay = () => {
   border-radius: 999px;
   font-size: 11px;
   font-weight: 600;
-  letter-spacing: 0.2px;
-  background: rgba(15, 23, 42, 0.78);
-  border: 1px solid rgba(255, 255, 255, 0.18);
+  letter-spacing: 0.015em;
+  background: rgba(10, 16, 22, 0.64);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.22), inset 0 0.5px 0 rgba(255, 255, 255, 0.12);
   color: #f8fafc;
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(12px) saturate(135%);
+  -webkit-backdrop-filter: blur(12px) saturate(135%);
 }
 
 .monitor-live-hud.is-upcoming {
-  border-color: rgba(52, 211, 153, 0.35);
-  color: #34d399;
+  border-color: rgba(52, 211, 153, 0.3);
+  color: #6ee7b7;
 }
 
 .hud-live-dot {
+  position: relative;
   width: 6px;
   height: 6px;
   border-radius: 50%;
   background: #f43f5e;
-  box-shadow: 0 0 0 2px rgba(244, 63, 94, 0.3);
-  animation: livePulse 1.5s infinite;
+  box-shadow: 0 0 6px rgba(244, 63, 94, 0.7);
   flex-shrink: 0;
 }
 
-.hud-sep {
-  opacity: 0.45;
+.hud-live-dot::after {
+  content: '';
+  position: absolute;
+  inset: -3px;
+  border-radius: 50%;
+  border: 1.5px solid rgba(244, 63, 94, 0.65);
+  animation: livePulseRing 2s cubic-bezier(0.22, 1, 0.36, 1) infinite;
 }
 
-@keyframes livePulse {
-  0%, 100% {
-    opacity: 1;
-    transform: scale(1);
+.hud-sep {
+  opacity: 0.4;
+}
+
+@keyframes livePulseRing {
+  0% {
+    opacity: 0.85;
+    transform: scale(0.8);
   }
-  50% {
-    opacity: 0.6;
-    transform: scale(1.18);
+  75%, 100% {
+    opacity: 0;
+    transform: scale(1.9);
   }
 }
 
@@ -1316,7 +2062,7 @@ const confirmPurchaseReplay = () => {
 .console-info-top {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 11px;
 }
 
 .console-ticket-bar {
@@ -1330,21 +2076,23 @@ const confirmPurchaseReplay = () => {
 .console-topic-tag {
   display: inline-flex;
   align-items: center;
-  padding: 3px 10px;
+  padding: 2.5px 9px;
   border-radius: 6px;
-  background: rgba(16, 185, 129, 0.14);
-  border: 1px solid rgba(16, 185, 129, 0.28);
-  color: #34d399;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.13);
+  color: rgba(226, 236, 240, 0.86);
   font-size: 11.5px;
-  font-weight: 600;
+  font-weight: 500;
+  letter-spacing: 0.02em;
 }
 
 .stage-main-title {
-  font-size: 19px;
+  font-size: 20px;
   font-weight: 700;
-  color: #ffffff;
-  line-height: 1.4;
-  letter-spacing: -0.2px;
+  color: #f8fafc;
+  line-height: 1.38;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
   margin: 2px 0 0;
   display: -webkit-box;
   -webkit-line-clamp: 2;
@@ -1354,8 +2102,8 @@ const confirmPurchaseReplay = () => {
 
 .stage-main-summary {
   font-size: 13px;
-  color: #94a3b8;
-  line-height: 1.68;
+  color: rgba(203, 217, 226, 0.76);
+  line-height: 1.66;
   margin: 0;
   display: -webkit-box;
   -webkit-line-clamp: 2;
@@ -1363,7 +2111,7 @@ const confirmPurchaseReplay = () => {
   overflow: hidden;
 }
 
-/* 底部：单行水平主讲人铭牌 + 右侧参会主按钮（不再垂直堆叠） */
+/* 底部：单行水平主讲人铭牌 + 右侧参会主按钮 */
 .console-footer-bar {
   display: flex;
   align-items: center;
@@ -1376,7 +2124,7 @@ const confirmPurchaseReplay = () => {
 .stage-speaker-clean {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 9px;
   min-width: 0;
 }
 
@@ -1385,14 +2133,14 @@ const confirmPurchaseReplay = () => {
   height: 26px;
   border-radius: 50%;
   object-fit: cover;
-  border: 1.5px solid rgba(255, 255, 255, 0.24);
+  box-shadow: 0 0 0 1.5px rgba(255, 255, 255, 0.2), 0 2px 6px rgba(0, 0, 0, 0.24);
   flex-shrink: 0;
 }
 
 .stage-speaker-name {
   font-size: 13px;
   font-weight: 600;
-  color: #f8fafc;
+  color: rgba(248, 250, 252, 0.92);
   white-space: nowrap;
 }
 
@@ -1402,14 +2150,19 @@ const confirmPurchaseReplay = () => {
   gap: 6px;
   height: 36px;
   padding: 0 18px;
-  border-radius: 8px;
+  border-radius: 9px;
   border: none;
-  background: #10b981;
+  background: linear-gradient(180deg, #169876 0%, #0e7c60 100%);
   color: #ffffff;
   font-size: 13px;
-  font-weight: 700;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  box-shadow:
+    0 8px 20px -6px rgba(14, 124, 96, 0.55),
+    0 1px 2px rgba(0, 0, 0, 0.2),
+    inset 0 1px 0 rgba(255, 255, 255, 0.22);
   cursor: pointer;
-  transition: all 0.18s ease;
+  transition: transform 0.18s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.18s ease, filter 0.18s ease;
   flex-shrink: 0;
 }
 
@@ -1418,34 +2171,80 @@ const confirmPurchaseReplay = () => {
 }
 
 .btn-stage-cta:hover {
-  background: #059669;
+  filter: brightness(1.06);
   transform: translateY(-1px);
+  box-shadow:
+    0 10px 24px -6px rgba(14, 124, 96, 0.65),
+    0 2px 4px rgba(0, 0, 0, 0.22),
+    inset 0 1px 0 rgba(255, 255, 255, 0.28);
+}
+
+.btn-stage-cta:active {
+  transform: translateY(0);
 }
 
 .btn-stage-cta:hover .cta-arrow {
   transform: translateX(2.5px);
 }
 
-/* ==================== 右侧占 1 列：同色系暗金演播室排期看板（与左侧主舞台色调质感浑然一体） ==================== */
+/* 主舞台开播提醒按钮（预约态降饱和描边样式） */
+.btn-stage-cta.is-reminder {
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(110, 231, 183, 0.42);
+  color: #6ee7b7;
+  box-shadow: none;
+}
+
+.btn-stage-cta.is-reminder:hover {
+  background: rgba(16, 152, 118, 0.18);
+  filter: none;
+  box-shadow: none;
+}
+
+.btn-stage-cta.is-reminder.is-reminded {
+  border-color: rgba(255, 255, 255, 0.22);
+  color: rgba(255, 255, 255, 0.78);
+}
+
+.btn-stage-cta.is-reminder.is-reminded:hover {
+  background: rgba(255, 255, 255, 0.1);
+}
+
+/* ==================== 右侧占 1 列：排期时间轴面板（微润底色 + 极细描边 + 隐藏原生滚条 + 底部柔和渐隐） ==================== */
 .stage-schedule-col {
   grid-column: span 1;
+  position: relative;
   display: flex;
   flex-direction: column;
-  padding: 16px 16px 15px;
+  height: 280px;
+  padding: 15px 14px 10px 18px;
   border-radius: 14px;
-  background:
-    radial-gradient(circle at 92% 8%, rgba(16, 185, 129, 0.12), transparent 52%),
-    linear-gradient(155deg, #162032 0%, #0f172a 100%);
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: var(--live-surface-soft);
+  border: 1px solid var(--live-hairline);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.85);
+  overflow: hidden;
+}
+
+/* 底部微弱渐隐，自然提示可滚动，避免硬截断 */
+.stage-schedule-col::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 22px;
+  background: linear-gradient(180deg, rgba(246, 248, 248, 0) 0%, #f6f8f8 92%);
+  pointer-events: none;
+  z-index: 2;
 }
 
 .schedule-col-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 0 2px 11px;
-  margin-bottom: 10px;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  padding: 0 4px 10px 0;
+  margin-bottom: 4px;
+  border-bottom: 1px solid var(--live-hairline);
   flex-shrink: 0;
 }
 
@@ -1455,138 +2254,186 @@ const confirmPurchaseReplay = () => {
   gap: 7px;
 }
 
-.schedule-col-title {
-  font-size: 13px;
-  font-weight: 700;
-  color: #f8fafc;
-  letter-spacing: 0.2px;
+.schedule-cal-icon {
+  color: var(--live-jade);
+  flex-shrink: 0;
 }
 
-.schedule-col-sub {
-  font-size: 11px;
-  font-weight: 600;
-  color: #34d399;
-  background: rgba(16, 185, 129, 0.14);
-  border: 1px solid rgba(16, 185, 129, 0.28);
-  padding: 2px 8.5px;
+.schedule-col-title {
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--live-ink);
+  letter-spacing: -0.015em;
+}
+
+.schedule-timeline-list {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  justify-content: flex-start;
+  gap: 0;
+  overflow-y: auto;
+  padding: 2px 4px 14px 0;
+  scrollbar-width: none;
+}
+
+.schedule-timeline-list::-webkit-scrollbar {
+  width: 3px;
+}
+
+.schedule-timeline-list::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.schedule-timeline-list::-webkit-scrollbar-thumb {
+  background: transparent;
   border-radius: 999px;
 }
 
-.schedule-calendar-list {
-  display: flex;
-  flex-direction: column;
-  flex: 1;
-  justify-content: space-between;
-  gap: 8px;
+.stage-schedule-col:hover .schedule-timeline-list {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(15, 23, 42, 0.14) transparent;
 }
 
-/* 单张高定日历票根卡片：左侧专属日期时间块 + 右侧路演议题与主讲人 */
-.schedule-calendar-card {
-  position: relative;
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 10px 12px;
-  border-radius: 10px;
-  background: rgba(255, 255, 255, 0.035);
-  border: 1px solid rgba(255, 255, 255, 0.07);
-  cursor: pointer;
-  transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+.stage-schedule-col:hover .schedule-timeline-list::-webkit-scrollbar-thumb {
+  background: rgba(15, 23, 42, 0.14);
 }
 
-.schedule-calendar-card:hover {
-  background: rgba(255, 255, 255, 0.065);
-  border-color: rgba(52, 211, 153, 0.35);
-  transform: translateY(-1px);
-  box-shadow: 0 4px 14px -2px rgba(0, 0, 0, 0.28);
+.schedule-timeline-list::-webkit-scrollbar-thumb:hover {
+  background: rgba(15, 23, 42, 0.26);
 }
 
-/* 左侧：专属双层磨砂日历徽章（上月日，下时间） */
-.cal-date-box {
-  width: 58px;
-  height: 48px;
-  border-radius: 8px;
-  background: rgba(255, 255, 255, 0.04);
-  border: 1px solid rgba(255, 255, 255, 0.08);
+.schedule-timeline-item {
   display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  padding: 0 4px;
+  align-items: stretch;
+  gap: 10px;
   flex-shrink: 0;
-  transition: all 0.2s ease;
+  cursor: pointer;
 }
 
-.cal-date-md {
-  font-size: 11.5px;
-  font-weight: 700;
-  color: #f8fafc;
-  line-height: 1.2;
-  white-space: nowrap;
-  letter-spacing: 0.1px;
+/* 左侧时间轴导轨 */
+.tl-rail {
+  position: relative;
+  width: 10px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  flex-shrink: 0;
 }
 
-.cal-date-hm {
-  font-size: 11px;
-  font-weight: 600;
-  color: #34d399;
-  line-height: 1.2;
-  margin-top: 2px;
-  font-variant-numeric: tabular-nums;
-  letter-spacing: 0.2px;
+.tl-dot {
+  margin-top: 13px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--live-surface-soft);
+  border: 1.5px solid #cbd5e1;
+  z-index: 1;
+  transition: border-color 0.18s ease, transform 0.18s ease, box-shadow 0.18s ease;
 }
 
-/* 首场高亮状态 */
-.schedule-calendar-card.is-first-item .cal-date-box {
-  background: rgba(16, 185, 129, 0.09);
-  border-color: rgba(52, 211, 153, 0.28);
+.schedule-timeline-item.is-next .tl-dot {
+  width: 7.5px;
+  height: 7.5px;
+  background: var(--live-jade);
+  border-color: var(--live-jade);
+  box-shadow: 0 0 0 3.5px rgba(13, 122, 95, 0.14);
 }
 
-.schedule-calendar-card:hover .cal-date-box {
-  background: rgba(16, 185, 129, 0.16);
-  border-color: rgba(52, 211, 153, 0.45);
+.schedule-timeline-item:hover .tl-dot {
+  border-color: var(--live-jade);
 }
 
-.schedule-calendar-card:hover .cal-date-md {
-  color: #ffffff;
+.tl-line {
+  position: absolute;
+  top: 21px;
+  bottom: -13px;
+  width: 1px;
+  background: rgba(15, 23, 42, 0.09);
 }
 
-/* 右侧内容区 */
-.cal-event-body {
+/* 右侧条目（透明无背景，条目间用极淡分割线区分；悬停时浮现精致白卡） */
+.tl-card {
+  position: relative;
   flex: 1;
   min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
+  padding: 9px 10px 10px;
+  border-radius: 9px;
+  background: transparent;
+  transition: background-color 0.18s ease, box-shadow 0.18s ease;
 }
 
-.cal-event-title {
+.schedule-timeline-item:not(:last-child) .tl-card::after {
+  content: '';
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  bottom: 0;
+  height: 1px;
+  background: var(--live-hairline);
+  transition: opacity 0.15s ease;
+}
+
+.schedule-timeline-item:hover .tl-card {
+  background: #ffffff;
+  box-shadow:
+    0 4px 12px -4px rgba(15, 23, 42, 0.08),
+    0 0 0 1px rgba(15, 23, 42, 0.04);
+}
+
+.schedule-timeline-item:hover .tl-card::after,
+.schedule-timeline-item:has(+ .schedule-timeline-item:hover) .tl-card::after {
+  opacity: 0;
+}
+
+.tl-meta-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 3px;
+}
+
+.tl-datetime {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: #64748b;
+  letter-spacing: 0.01em;
+}
+
+.schedule-timeline-item.is-next .tl-datetime {
+  color: var(--live-jade);
+}
+
+.tl-title {
   font-size: 13px;
   font-weight: 600;
-  color: #f1f5f9;
-  line-height: 1.38;
+  color: var(--live-ink);
+  line-height: 1.42;
   margin: 0;
   display: -webkit-box;
-  -webkit-line-clamp: 1;
+  -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
   overflow: hidden;
-  letter-spacing: -0.1px;
+  letter-spacing: -0.012em;
+  text-wrap: pretty;
   transition: color 0.15s ease;
 }
 
-.schedule-calendar-card:hover .cal-event-title {
-  color: #ffffff;
+.schedule-timeline-item:hover .tl-title {
+  color: var(--live-jade);
 }
 
-/* 底部元信息栏：主讲人 + 专栏标签 + 查看预告箭头 */
-.cal-event-meta {
+.tl-speaker-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
+  margin-top: 6px;
 }
 
-.cal-speaker-chip {
+.tl-speaker-chip {
   display: inline-flex;
   align-items: center;
   gap: 5px;
@@ -1598,48 +2445,48 @@ const confirmPurchaseReplay = () => {
   height: 16px;
   border-radius: 50%;
   object-fit: cover;
-  border: 1px solid rgba(255, 255, 255, 0.2);
+  box-shadow: 0 0 0 1px rgba(15, 23, 42, 0.08);
   flex-shrink: 0;
 }
 
 .cal-host-name {
   font-size: 11.5px;
   font-weight: 500;
-  color: #cbd5e1;
+  color: #64748b;
   white-space: nowrap;
 }
 
-.cal-tag-pill {
+/* 轻量化细描边标签，去掉厚重灰块感 */
+.tl-bottom-tag {
   font-size: 10.5px;
-  color: #94a3b8;
+  font-weight: 500;
+  color: #64748b;
+  background: transparent;
+  border: 1px solid rgba(15, 23, 42, 0.09);
+  padding: 1px 6.5px;
+  border-radius: 5px;
   white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.cal-action-hint {
-  display: inline-flex;
-  align-items: center;
-  gap: 3px;
-  font-size: 11px;
-  font-weight: 600;
-  color: #94a3b8;
   flex-shrink: 0;
-  transition: color 0.18s ease;
 }
 
-.cal-action-hint .action-arrow {
+.schedule-timeline-item.is-next .tl-bottom-tag {
+  color: var(--live-jade);
+  background: rgba(13, 122, 95, 0.045);
+  border-color: rgba(13, 122, 95, 0.2);
+}
+
+.tl-hover-chevron {
   color: #94a3b8;
-  transition: transform 0.18s cubic-bezier(0.16, 1, 0.3, 1), color 0.18s ease;
+  opacity: 0;
+  transform: translateX(-2px);
+  transition: all 0.16s ease;
+  flex-shrink: 0;
 }
 
-.schedule-calendar-card:hover .cal-action-hint {
-  color: #34d399;
-}
-
-.schedule-calendar-card:hover .cal-action-hint .action-arrow {
-  transform: translateX(2.5px);
-  color: #34d399;
+.schedule-timeline-item:hover .tl-hover-chevron {
+  opacity: 1;
+  transform: translateX(0);
+  color: var(--live-jade);
 }
 
 /* ==================== 预告详情内页：16:9 预告舞台 ==================== */
@@ -1715,99 +2562,123 @@ const confirmPurchaseReplay = () => {
   color: rgba(226, 232, 240, 0.75);
 }
 
-/* ==================== 往期回放画廊（一体式分段槽 + 画框封面 + 水平基线对齐） ==================== */
-.replay-gallery-section {
-  border-top: 1px solid #f1f5f9;
-  padding-top: 28px;
-}
-
-.gallery-toolbar-bar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  margin-bottom: 22px;
-  flex-wrap: wrap;
-}
-
-.gallery-toolbar-left {
-  display: flex;
-  align-items: center;
-  gap: 20px;
-  flex-wrap: wrap;
-}
-
-.gallery-title-wrap {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.gallery-title {
-  font-size: 16px;
-  font-weight: 700;
-  color: #0f172a;
-  margin: 0;
-  letter-spacing: -0.2px;
-}
-
-/* 高定一体式分段控制器轨道槽 */
-.view-segment-nav {
+/* 预告舞台开播提醒按钮（未开播时的主操作） */
+.btn-reminder {
   display: inline-flex;
   align-items: center;
-  gap: 2px;
-  padding: 3px;
-  border-radius: 9px;
-  background: #f1f5f9;
-  border: 1px solid rgba(226, 232, 240, 0.7);
-}
-
-.seg-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 5px 12px;
-  border-radius: 6.5px;
-  background: transparent;
-  color: #64748b;
-  font-size: 12.5px;
-  font-weight: 500;
-  transition: all 0.18s cubic-bezier(0.16, 1, 0.3, 1);
-}
-
-.seg-btn:hover {
-  color: #0f172a;
-}
-
-.seg-btn.active {
-  color: #0f172a;
+  gap: 7px;
+  padding: 9px 22px;
+  border-radius: 6px;
+  border: 1px solid rgba(52, 211, 153, 0.55);
+  background: rgba(16, 185, 129, 0.14);
+  color: #34d399;
+  font-size: 13.5px;
   font-weight: 600;
-  background: #ffffff;
-  box-shadow:
-    0 1px 3px rgba(15, 23, 42, 0.08),
-    0 1px 1px rgba(15, 23, 42, 0.04);
-}
-
-.seg-count {
-  font-size: 11px;
-  line-height: 1.4;
-  padding: 0.5px 5.5px;
-  border-radius: 999px;
-  background: rgba(148, 163, 184, 0.16);
-  color: #64748b;
   transition: all 0.18s ease;
 }
 
-.seg-btn.active .seg-count {
-  background: #f1f5f9;
-  color: #0f172a;
+.btn-reminder:hover {
+  background: rgba(16, 185, 129, 0.26);
+  color: #6ee7b7;
+}
+
+.btn-reminder.is-reminded {
+  border-color: rgba(255, 255, 255, 0.3);
+  background: rgba(255, 255, 255, 0.1);
+  color: rgba(255, 255, 255, 0.82);
+}
+
+.btn-reminder.is-reminded:hover {
+  background: rgba(255, 255, 255, 0.18);
+  color: #ffffff;
+}
+
+/* ==================== 往期回放画廊（独立板块标题 + 内容分类下划线 Tab + 权益过滤与搜索） ==================== */
+.replay-gallery-section {
+  padding-top: 2px;
+}
+
+.gallery-section-head {
+  margin-bottom: 10px;
+}
+
+.gallery-title {
+  font-size: 16.5px;
+  font-weight: 700;
+  color: var(--live-ink);
+  margin: 0;
+  letter-spacing: -0.02em;
+}
+
+.gallery-filter-bar {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+  border-bottom: 1px solid var(--live-hairline);
+  margin-bottom: 24px;
+  flex-wrap: wrap;
+}
+
+.category-tabs-nav {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  margin-bottom: -1px;
+}
+
+.category-tabs-nav::-webkit-scrollbar {
+  display: none;
+}
+
+.cat-tab-btn {
+  position: relative;
+  padding: 9px 0 12px;
+  border: none;
+  background: transparent;
+  color: #64748b;
+  font-size: 13.5px;
+  font-weight: 500;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: color 0.16s ease;
+}
+
+.cat-tab-btn:hover {
+  color: var(--live-ink);
+}
+
+.cat-tab-btn.active {
+  color: var(--live-ink);
   font-weight: 600;
+}
+
+.cat-tab-btn::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 2px;
+  border-radius: 2px 2px 0 0;
+  background: var(--live-jade);
+  transform: scaleX(0);
+  transform-origin: center;
+  transition: transform 0.22s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.cat-tab-btn.active::after {
+  transform: scaleX(1);
 }
 
 .gallery-toolbar-right {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 9px;
+  padding-bottom: 9px;
+  flex-wrap: wrap;
 }
 
 .clean-select-wrap {
@@ -1816,63 +2687,119 @@ const confirmPurchaseReplay = () => {
   align-items: center;
 }
 
-.clean-select {
-  appearance: none;
-  -webkit-appearance: none;
-  height: 36px;
-  padding: 0 28px 0 12px;
-  border: 1px solid #e2e8f0;
-  border-radius: 8px;
-  background: #f8fafc;
+.clean-select-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 33px;
+  padding: 0 11px;
+  border: 1px solid transparent;
+  border-radius: 9px;
+  background: var(--live-surface-soft);
   color: #334155;
   font-size: 12.5px;
   font-weight: 500;
   cursor: pointer;
-  transition: all 0.15s ease;
+  white-space: nowrap;
+  transition: background-color 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease, color 0.16s ease;
 }
 
-.clean-select:hover {
+.clean-select-btn:hover {
   background: #ffffff;
-  border-color: #cbd5e1;
+  border-color: rgba(15, 23, 42, 0.12);
+  color: var(--live-ink);
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
 }
 
-.clean-select:focus {
+.select-chevron-icon {
+  color: #64748b;
+  flex-shrink: 0;
+  transition: transform 0.16s ease;
+}
+
+.select-chevron-icon.is-open {
+  transform: rotate(180deg);
+}
+
+.clean-select-menu {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  min-width: 128px;
+  padding: 4px;
+  border-radius: 11px;
   background: #ffffff;
-  border-color: #0f172a;
-  box-shadow: 0 0 0 3px rgba(15, 23, 42, 0.06);
+  border: none;
+  box-shadow:
+    0 12px 28px -8px rgba(15, 23, 42, 0.16),
+    0 0 0 1px rgba(15, 23, 42, 0.06);
+  z-index: 30;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
 }
 
-.clean-select-wrap .select-chevron {
-  right: 10px;
+.clean-select-option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  padding: 7px 10px;
+  border-radius: 7px;
+  background: transparent;
+  color: #334155;
+  font-size: 12.5px;
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 0.14s ease, color 0.14s ease;
+}
+
+.clean-select-option:hover {
+  background: var(--live-surface-soft);
+  color: var(--live-ink);
+}
+
+.clean-select-option.active {
+  background: var(--live-jade-soft);
+  color: var(--live-jade);
+  font-weight: 600;
 }
 
 .clean-search-wrap {
   display: flex;
   align-items: center;
-  width: 210px;
-  height: 36px;
-  border: 1px solid #e2e8f0;
-  border-radius: 8px;
+  width: 192px;
+  height: 33px;
+  border: 1px solid transparent;
+  border-radius: 9px;
   padding: 0 11px;
-  background: #f8fafc;
-  transition: all 0.15s ease;
+  background: var(--live-surface-soft);
+  transition: background-color 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease;
 }
 
 .clean-search-wrap:hover {
   background: #ffffff;
-  border-color: #cbd5e1;
+  border-color: rgba(15, 23, 42, 0.12);
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
 }
 
 .clean-search-wrap:focus-within {
   background: #ffffff;
-  border-color: #0f172a;
-  box-shadow: 0 0 0 3px rgba(15, 23, 42, 0.06);
+  border-color: rgba(13, 122, 95, 0.45);
+  box-shadow: 0 0 0 3px rgba(13, 122, 95, 0.09);
 }
 
 .search-svg {
   color: #94a3b8;
   margin-right: 7px;
   flex-shrink: 0;
+  transition: color 0.15s ease;
+}
+
+.clean-search-wrap:focus-within .search-svg {
+  color: var(--live-jade);
 }
 
 .clean-search-input {
@@ -1880,7 +2807,7 @@ const confirmPurchaseReplay = () => {
   border: none;
   background: transparent;
   font-size: 12.5px;
-  color: #0f172a;
+  color: var(--live-ink);
   padding: 0;
 }
 
@@ -1889,7 +2816,7 @@ const confirmPurchaseReplay = () => {
 }
 
 .clean-search-input::placeholder {
-  color: #94a3b8;
+  color: var(--live-ink-3);
 }
 
 .btn-clear-q {
@@ -1898,11 +2825,15 @@ const confirmPurchaseReplay = () => {
   font-size: 11px;
 }
 
+.btn-clear-q:hover {
+  color: var(--live-ink);
+}
+
 .borderless-replay-grid {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
   column-gap: 24px;
-  row-gap: 32px;
+  row-gap: 34px;
   align-items: stretch;
 }
 
@@ -1918,31 +2849,35 @@ const confirmPurchaseReplay = () => {
   position: relative;
   width: 100%;
   aspect-ratio: 16 / 9;
-  border-radius: 11px;
+  border-radius: 12px;
   overflow: hidden;
   background: #0f172a;
   margin-bottom: 12px;
   flex-shrink: 0;
-  box-shadow: 0 2px 8px -2px rgba(15, 23, 42, 0.08);
+  box-shadow:
+    0 2px 6px -2px rgba(15, 23, 42, 0.07),
+    0 1px 2px rgba(15, 23, 42, 0.04);
   transition: box-shadow 0.3s cubic-bezier(0.16, 1, 0.3, 1), transform 0.3s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .editorial-replay-item:hover .replay-thumb-box {
-  box-shadow: 0 12px 24px -6px rgba(15, 23, 42, 0.15);
+  box-shadow:
+    0 16px 30px -12px rgba(15, 23, 42, 0.18),
+    0 4px 10px -4px rgba(15, 23, 42, 0.07);
   transform: translateY(-2px);
 }
 
-/* 封面上下微暗角保护层（确保浅色封面下角标依然锐利清晰） */
+/* 封面上下微暗角保护层（确保浅色封面下角标依然锐利清晰，中间保持通透） */
 .cover-scrim-overlay {
   position: absolute;
   inset: 0;
   z-index: 1;
   background: linear-gradient(
     180deg,
-    rgba(15, 23, 42, 0.18) 0%,
-    transparent 32%,
-    transparent 62%,
-    rgba(15, 23, 42, 0.48) 100%
+    rgba(10, 16, 24, 0.22) 0%,
+    transparent 34%,
+    transparent 64%,
+    rgba(10, 16, 24, 0.56) 100%
   );
   pointer-events: none;
 }
@@ -1953,7 +2888,7 @@ const confirmPurchaseReplay = () => {
   position: absolute;
   inset: 0;
   border-radius: inherit;
-  box-shadow: inset 0 0 0 1px rgba(15, 23, 42, 0.1);
+  box-shadow: inset 0 0 0 1px rgba(15, 23, 42, 0.08);
   pointer-events: none;
   z-index: 4;
 }
@@ -1962,15 +2897,15 @@ const confirmPurchaseReplay = () => {
   width: 100%;
   height: 100%;
   object-fit: cover;
-  transition: transform 0.45s cubic-bezier(0.16, 1, 0.3, 1);
+  transition: transform 0.5s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .editorial-replay-item:hover .cover-img-fill,
 .stage-cover-frame:hover .cover-img-fill {
-  transform: scale(1.045);
+  transform: scale(1.035);
 }
 
-/* 统一黑曜石半透明毛玻璃角标（去彩色杂乱背景，仅靠发光圆点区分状态） */
+/* 统一黑曜石半透明毛玻璃角标（轻透细腻，0.5px 边光） */
 .thumb-frosted-badge {
   position: absolute;
   top: 10px;
@@ -1978,23 +2913,23 @@ const confirmPurchaseReplay = () => {
   z-index: 2;
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  padding: 4px 10px;
+  gap: 5.5px;
+  padding: 3.5px 9px;
   border-radius: 999px;
-  background: rgba(15, 23, 42, 0.76);
-  border: 1px solid rgba(255, 255, 255, 0.18);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
+  background: rgba(12, 18, 26, 0.62);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  backdrop-filter: blur(10px) saturate(135%);
+  -webkit-backdrop-filter: blur(10px) saturate(135%);
   color: #f8fafc;
   font-size: 11px;
   font-weight: 600;
-  letter-spacing: 0.2px;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.18);
+  letter-spacing: 0.015em;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.16);
 }
 
 .badge-dot {
-  width: 6px;
-  height: 6px;
+  width: 5.5px;
+  height: 5.5px;
   border-radius: 50%;
   flex-shrink: 0;
 }
@@ -2005,12 +2940,12 @@ const confirmPurchaseReplay = () => {
 }
 
 .dot-amber {
-  background: #fbbf24;
-  box-shadow: 0 0 6px rgba(251, 191, 36, 0.5);
+  background: #f5c156;
+  box-shadow: 0 0 6px rgba(245, 193, 86, 0.55);
 }
 
 .dot-slate {
-  background: #94a3b8;
+  background: #cbd5e1;
 }
 
 /* 封面右下角时长胶囊 */
@@ -2022,16 +2957,16 @@ const confirmPurchaseReplay = () => {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  padding: 2.5px 8px;
+  padding: 2.5px 7.5px;
   border-radius: 6px;
-  background: rgba(15, 23, 42, 0.76);
+  background: rgba(12, 18, 26, 0.64);
   border: 1px solid rgba(255, 255, 255, 0.12);
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
-  color: #f8fafc;
+  backdrop-filter: blur(8px) saturate(130%);
+  -webkit-backdrop-filter: blur(8px) saturate(130%);
+  color: rgba(248, 250, 252, 0.94);
   font-size: 11px;
   font-weight: 500;
-  letter-spacing: 0.1px;
+  letter-spacing: 0.01em;
 }
 
 .thumb-duration-pill svg {
@@ -2043,7 +2978,7 @@ const confirmPurchaseReplay = () => {
   position: absolute;
   inset: 0;
   z-index: 3;
-  background: rgba(15, 23, 42, 0.24);
+  background: rgba(10, 16, 24, 0.22);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -2052,7 +2987,8 @@ const confirmPurchaseReplay = () => {
 }
 
 .editorial-replay-item:hover .thumb-play-hover,
-.stage-cover-frame:hover .thumb-play-hover {
+.stage-cover-frame:hover .thumb-play-hover,
+.stage-monitor-screen:hover .thumb-play-hover {
   opacity: 1;
 }
 
@@ -2060,23 +2996,24 @@ const confirmPurchaseReplay = () => {
   width: 44px;
   height: 44px;
   border-radius: 50%;
-  background: rgba(255, 255, 255, 0.95);
-  color: #0f172a;
+  background: rgba(255, 255, 255, 0.94);
+  color: var(--live-ink);
   display: flex;
   align-items: center;
   justify-content: center;
-  padding-left: 2px;
-  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.28);
+  padding-left: 2.5px;
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.28);
   transform: scale(0.92);
   transition: transform 0.22s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .editorial-replay-item:hover .play-glass-btn,
-.stage-cover-frame:hover .play-glass-btn {
+.stage-cover-frame:hover .play-glass-btn,
+.stage-monitor-screen:hover .play-glass-btn {
   transform: scale(1);
 }
 
-/* 封面下方两行信息（固定双行标题高度 + 底部自动对齐同一水平基线） */
+/* 封面下方信息区（固定双行标题占位 + 底部严格水平基线对齐 + 避免孤字换行） */
 .editorial-item-body {
   display: flex;
   flex-direction: column;
@@ -2088,128 +3025,171 @@ const confirmPurchaseReplay = () => {
 .editorial-item-title {
   font-size: 14.5px;
   font-weight: 600;
-  color: #0f172a;
-  line-height: 21px;
-  min-height: 42px;
-  margin: 0 0 9px 0;
-  letter-spacing: -0.1px;
+  color: var(--live-ink);
+  line-height: 22px;
+  min-height: 44px;
+  margin: 0 0 10px 0;
+  letter-spacing: -0.015em;
+  text-wrap: pretty;
   display: -webkit-box;
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
   overflow: hidden;
-  transition: color 0.15s ease;
+  transition: color 0.16s ease;
 }
 
 .editorial-replay-item:hover .editorial-item-title {
-  color: #059669;
+  color: var(--live-jade);
 }
 
 .editorial-item-meta {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 8px;
   margin-top: auto;
+  padding-top: 2px;
   font-size: 12px;
-  color: #94a3b8;
+  color: var(--live-ink-3);
 }
 
 .meta-speaker-left {
   display: flex;
   align-items: center;
   gap: 6px;
+  min-width: 0;
 }
 
 .meta-avatar-xs {
-  width: 21px;
-  height: 21px;
+  width: 20px;
+  height: 20px;
   border-radius: 50%;
   object-fit: cover;
-  border: 1px solid #e2e8f0;
+  box-shadow: 0 0 0 1px rgba(15, 23, 42, 0.08);
+  flex-shrink: 0;
 }
 
 .meta-speaker-name {
-  color: #475569;
+  color: var(--live-ink-2);
   font-weight: 500;
+  white-space: nowrap;
 }
 
 .meta-dot {
-  color: #cbd5e1;
+  color: rgba(15, 23, 42, 0.18);
 }
 
-/* 卡片右下角交互微胶囊（取代单调纯文本，强化精致感与点击诱因） */
+.meta-date {
+  color: var(--live-ink-3);
+  white-space: nowrap;
+}
+
+/* 卡片右下角去噪化轻操作：常态极轻文字态不抢主视觉，悬浮时浮现精致微胶囊并滑出箭头 */
 .card-action-pill {
   display: inline-flex;
   align-items: center;
   gap: 3px;
-  padding: 2.5px 8.5px;
+  padding: 3px 7px;
   border-radius: 6px;
-  font-size: 11.5px;
+  font-size: 12px;
   font-weight: 600;
-  line-height: 1.4;
-  transition: all 0.18s ease;
+  line-height: 1.35;
+  white-space: nowrap;
+  transition: background-color 0.18s ease, border-color 0.18s ease, color 0.18s ease;
 }
 
 .card-action-pill .pill-arrow {
-  font-size: 11px;
-  transition: transform 0.18s cubic-bezier(0.16, 1, 0.3, 1);
+  font-size: 11.5px;
+  transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .editorial-replay-item:hover .card-action-pill .pill-arrow {
-  transform: translateX(2px);
+  transform: translateX(2.5px);
 }
 
 .card-action-pill.is-free {
-  color: #059669;
-  background: #ecfdf5;
-  border: 1px solid rgba(16, 185, 129, 0.22);
+  color: var(--live-jade);
+  background: transparent;
+  border: 1px solid transparent;
+  margin-right: -6px;
 }
 
 .editorial-replay-item:hover .card-action-pill.is-free {
-  background: #d1fae5;
-  border-color: rgba(16, 185, 129, 0.38);
+  background: var(--live-jade-soft);
+  border-color: rgba(13, 122, 95, 0.14);
 }
 
 .card-action-pill.is-buy {
-  color: #0f172a;
-  background: #f8fafc;
-  border: 1px solid #e2e8f0;
+  color: var(--live-gold);
+  background: var(--live-gold-soft);
+  border: 1px solid var(--live-gold-border);
   cursor: pointer;
 }
 
 .editorial-replay-item:hover .card-action-pill.is-buy,
 .card-action-pill.is-buy:hover {
   color: #ffffff;
-  background: #0f172a;
-  border-color: #0f172a;
+  background: #131f28;
+  border-color: #131f28;
 }
 
 .card-action-pill.is-unlocked {
   color: #64748b;
-  background: #f1f5f9;
+  background: transparent;
   border: 1px solid transparent;
+  margin-right: -6px;
   font-weight: 500;
 }
 
+.editorial-replay-item:hover .card-action-pill.is-unlocked {
+  color: var(--live-ink);
+  background: var(--live-surface-soft);
+}
+
 .clean-empty-state {
-  padding: 48px 20px;
+  padding: 52px 20px;
   text-align: center;
-  border: 1px solid #f1f5f9;
-  border-radius: 10px;
-  color: #94a3b8;
+  background: var(--live-surface-soft);
+  border: 1px solid var(--live-hairline);
+  border-radius: 12px;
+  color: var(--live-ink-3);
 }
 
 .empty-text {
   font-size: 13.5px;
-  margin-bottom: 12px;
+  margin-bottom: 14px;
 }
 
 .btn-reset-filter {
   padding: 6px 14px;
-  border: 1px solid #e2e8f0;
+  border: 1px solid rgba(15, 23, 42, 0.12);
   background: #ffffff;
-  color: #475569;
+  color: var(--live-ink-2);
   font-size: 12.5px;
-  border-radius: 6px;
+  font-weight: 500;
+  border-radius: 8px;
+}
+
+.btn-reset-filter:hover {
+  color: var(--live-ink);
+  border-color: rgba(15, 23, 42, 0.22);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hud-live-dot::after {
+    animation: none;
+    opacity: 0.45;
+  }
+  .stage-main-card,
+  .stage-backdrop-img,
+  .cover-img-fill,
+  .replay-thumb-box,
+  .play-glass-btn,
+  .btn-stage-cta,
+  .btn-stage-cta .cta-arrow,
+  .card-action-pill .pill-arrow {
+    transition: none;
+  }
 }
 
 /* ==================== 内页回放详情视图 ==================== */
@@ -2244,6 +3224,27 @@ const confirmPurchaseReplay = () => {
 
 .btn-back-list:hover {
   color: #0f172a;
+}
+
+/* 详情导航栏分享按钮 */
+.btn-share-page {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 14px;
+  border-radius: 6px;
+  border: 1px solid #e2e8f0;
+  background: #ffffff;
+  color: #475569;
+  font-size: 13px;
+  font-weight: 600;
+  transition: all 0.15s ease;
+}
+
+.btn-share-page:hover {
+  border-color: #10b981;
+  color: #059669;
+  background: #ecfdf5;
 }
 
 .detail-main-grid {
@@ -2618,15 +3619,23 @@ const confirmPurchaseReplay = () => {
 }
 
 .minutes-doc-body :deep(table) {
+  width: 100%;
   border-collapse: collapse;
-  margin: 10px 0;
+  margin: 12px 0;
 }
 
 .minutes-doc-body :deep(th),
 .minutes-doc-body :deep(td) {
   border: 1px solid #e2e8f0;
-  padding: 6px 10px;
+  padding: 8px 12px;
   font-size: 13px;
+  text-align: left;
+}
+
+.minutes-doc-body :deep(th) {
+  background: #f8fafc;
+  font-weight: 600;
+  color: #0f172a;
 }
 
 .minutes-doc-body.is-locked-blur {
@@ -2698,6 +3707,237 @@ const confirmPurchaseReplay = () => {
   gap: 16px;
 }
 
+.detail-side-col.is-replay-side {
+  width: 320px;
+  gap: 16px;
+}
+
+.replay-side-card {
+  padding: 18px;
+  border-radius: 12px;
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  box-shadow:
+    0 1px 2px rgba(15, 23, 42, 0.03),
+    0 8px 20px -14px rgba(15, 23, 42, 0.08);
+}
+
+.replay-side-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.replay-side-label {
+  font-size: 13px;
+  font-weight: 700;
+  color: #0f172a;
+}
+
+.access-pill {
+  font-size: 11px;
+  font-weight: 600;
+  padding: 2px 8px;
+  border-radius: 999px;
+}
+
+.access-pill.is-free {
+  background: #ecfdf5;
+  color: #059669;
+  border: 1px solid #a7f3d0;
+}
+
+.access-pill.is-unlocked {
+  background: #f1f5f9;
+  color: #334155;
+}
+
+.access-pill.is-paid {
+  background: #fffbeb;
+  color: #b45309;
+  border: 1px solid #fde68a;
+}
+
+.access-hero-title {
+  font-size: 16px;
+  font-weight: 700;
+  color: #0f172a;
+  margin-bottom: 6px;
+}
+
+.access-hero-title.is-free {
+  color: #059669;
+}
+
+.access-hero-desc {
+  font-size: 12.5px;
+  color: #64748b;
+  line-height: 1.5;
+  margin: 0 0 14px 0;
+}
+
+.free-window-meter {
+  margin: 10px 0 14px;
+}
+
+.meter-track {
+  width: 100%;
+  height: 5px;
+  border-radius: 999px;
+  background: #e2e8f0;
+  overflow: hidden;
+  margin-bottom: 7px;
+}
+
+.meter-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #10b981, #059669);
+  transition: width 0.3s ease;
+}
+
+.meter-caption {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 11.5px;
+  color: #64748b;
+}
+
+.access-shelf-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-top: 10px;
+  border-top: 1px solid #f1f5f9;
+  font-size: 11.5px;
+  color: #94a3b8;
+}
+
+.related-media-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.related-media-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 7px;
+  margin: 0 -7px;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: background-color 0.16s ease;
+}
+
+.related-media-item:hover {
+  background: #f8fafc;
+}
+
+.related-thumb-wrap {
+  position: relative;
+  width: 92px;
+  height: 52px;
+  border-radius: 6px;
+  overflow: hidden;
+  background: #0f172a;
+  flex-shrink: 0;
+}
+
+.related-thumb-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: transform 0.25s ease;
+}
+
+.related-media-item:hover .related-thumb-img {
+  transform: scale(1.04);
+}
+
+.related-duration {
+  position: absolute;
+  right: 4px;
+  bottom: 4px;
+  padding: 1px 4px;
+  border-radius: 4px;
+  background: rgba(15, 23, 42, 0.78);
+  color: #f8fafc;
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.related-media-body {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 5px;
+}
+
+.related-media-title {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: #0f172a;
+  line-height: 1.36;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  transition: color 0.15s ease;
+}
+
+.related-media-item:hover .related-media-title {
+  color: #059669;
+}
+
+.related-media-meta {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  color: #94a3b8;
+}
+
+.related-media-meta .meta-creator {
+  color: #64748b;
+  white-space: nowrap;
+}
+
+.related-media-meta .meta-date {
+  white-space: nowrap;
+}
+
+.related-access-tag {
+  margin-left: auto;
+  font-size: 10.5px;
+  font-weight: 600;
+  padding: 1px 6px;
+  border-radius: 4px;
+  white-space: nowrap;
+}
+
+.related-access-tag.is-free {
+  background: #ecfdf5;
+  color: #059669;
+}
+
+.related-access-tag.is-unlocked {
+  background: #f1f5f9;
+  color: #475569;
+}
+
+.related-access-tag.is-price {
+  background: #f8fafc;
+  color: #334155;
+  border: 1px solid #e2e8f0;
+}
+
 .side-card {
   padding: 18px;
   border: 1px solid #e2e8f0;
@@ -2763,6 +4003,18 @@ const confirmPurchaseReplay = () => {
   font-size: 13px;
   font-weight: 600;
   margin-bottom: 14px;
+  cursor: pointer;
+}
+
+.side-cta-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+
+.side-cta-stack .btn-side-full {
+  margin-bottom: 0;
 }
 
 .btn-dark-solid {
@@ -2994,6 +4246,23 @@ const confirmPurchaseReplay = () => {
   font-weight: 600;
 }
 
+/* 支付中：禁止重复操作 */
+.btn-dialog-confirm:disabled,
+.btn-dialog-cancel:disabled,
+.btn-close-dialog:disabled,
+.channel-option:disabled {
+  opacity: 0.65;
+  cursor: default;
+}
+
+.btn-dialog-confirm:disabled:hover {
+  background: #0f172a;
+}
+
+.channel-option:disabled:hover {
+  border-color: #0f172a;
+}
+
 .fade-enter-active,
 .fade-leave-active {
   transition: opacity 0.18s ease;
@@ -3002,5 +4271,778 @@ const confirmPurchaseReplay = () => {
 .fade-enter-from,
 .fade-leave-to {
   opacity: 0;
+}
+
+/* ==================== 视图 A3：直播间内页（左视听 + 右侧固定高度讨论面板） ==================== */
+.detail-main-grid.is-live-room-grid {
+  gap: 24px;
+  padding: 22px 36px 40px;
+}
+
+.live-room-stage {
+  margin-bottom: 18px;
+}
+
+.detail-side-col.is-live-room-side {
+  width: 344px;
+  position: sticky;
+  top: 72px;
+  height: calc(100vh - 128px);
+  min-height: 460px;
+  max-height: 620px;
+}
+
+.detail-article-header.is-live-room-header {
+  padding-bottom: 16px;
+  margin-bottom: 18px;
+}
+
+.live-title-action-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 14px;
+}
+
+.live-title-action-row .detail-headline {
+  margin: 0;
+  flex: 1;
+  min-width: 0;
+}
+
+.live-like-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 34px;
+  padding: 0 13px;
+  border-radius: 999px;
+  border: 1px solid #e2e8f0;
+  background: #ffffff;
+  color: #475569;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: all 0.16s ease;
+}
+
+.live-like-pill:hover {
+  border-color: #10b981;
+  color: #059669;
+  background: #ecfdf5;
+}
+
+.live-like-pill.is-liked {
+  border-color: #a7f3d0;
+  background: #ecfdf5;
+  color: #059669;
+}
+
+/* ===== 点赞连击特效（与移动端一致） ===== */
+.live-like-anchor {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+}
+
+.live-like-anchor .live-like-pill.is-bumping {
+  animation: likeBtnPop 280ms cubic-bezier(0.22, 1.35, 0.36, 1);
+}
+
+.like-particles-stage {
+  position: absolute;
+  right: -10px;
+  bottom: 30px;
+  width: 72px;
+  height: 200px;
+  pointer-events: none;
+  overflow: visible;
+  z-index: 40;
+}
+
+.like-particle {
+  position: absolute;
+  left: 50%;
+  bottom: 0;
+  margin-left: -9px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  will-change: transform, opacity;
+  animation: praiseFloatUp var(--dur, 1200ms) cubic-bezier(0.22, 0.88, 0.35, 1) forwards;
+}
+
+.like-orb-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  opacity: 0.85;
+}
+
+@keyframes praiseFloatUp {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 4px, 0) scale(0.35) rotate(0deg);
+  }
+  16% {
+    opacity: 1;
+    transform: translate3d(calc(var(--x1) * 0.45), -26px, 0) scale(calc(var(--sc) * 1.12)) rotate(calc(var(--rot) * 0.4));
+  }
+  55% {
+    opacity: 0.92;
+    transform: translate3d(var(--x1), -106px, 0) scale(var(--sc)) rotate(var(--rot));
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(var(--x2), -188px, 0) scale(calc(var(--sc) * 0.72)) rotate(calc(var(--rot) * 1.35));
+  }
+}
+
+.like-ripple-ring {
+  position: absolute;
+  inset: 0;
+  border-radius: 999px;
+  border: 1.5px solid rgba(16, 185, 129, 0.65);
+  pointer-events: none;
+  animation: likeRippleOut 480ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@keyframes likeRippleOut {
+  0% {
+    opacity: 0.75;
+    transform: scale(0.92);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.92);
+  }
+}
+
+.like-combo-badge {
+  position: absolute;
+  right: 0;
+  bottom: 40px;
+  padding: 2px 7px;
+  border-radius: 99px;
+  background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+  box-shadow: 0 3px 10px rgba(16, 185, 129, 0.35);
+  pointer-events: none;
+  z-index: 45;
+  font-size: 11px;
+  font-weight: 800;
+  color: #ffffff;
+  line-height: 1.1;
+  animation: comboPop 260ms cubic-bezier(0.22, 1.4, 0.36, 1) forwards;
+}
+
+@keyframes comboPop {
+  0% {
+    opacity: 0.6;
+    transform: translateY(4px) scale(0.76);
+  }
+  65% {
+    opacity: 1;
+    transform: translateY(-2px) scale(1.12);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes likeBtnPop {
+  0% { transform: scale(1); }
+  32% { transform: scale(0.84); }
+  70% { transform: scale(1.18); }
+  100% { transform: scale(1); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .like-particles-stage,
+  .like-ripple-ring {
+    display: none;
+  }
+}
+
+/* 16:9 直播播放舞台（待播封面居中标题 + 点击进入推流播放态） */
+.live-room-stage .live-stage-cover {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(circle at 70% 30%, rgba(16, 185, 129, 0.35), transparent 55%),
+    linear-gradient(140deg, #122032 0%, #1c3a4a 60%, #142a38 100%);
+}
+
+.live-standby-cover {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  filter: brightness(0.62);
+}
+
+.live-stage-vignette {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgba(2, 6, 23, 0.34) 0%, rgba(2, 6, 23, 0.04) 46%, rgba(2, 6, 23, 0.54) 100%);
+  pointer-events: none;
+}
+
+.live-stage-vignette.is-standby {
+  background: linear-gradient(180deg, rgba(2, 6, 23, 0.42) 0%, rgba(2, 6, 23, 0.34) 50%, rgba(2, 6, 23, 0.68) 100%);
+}
+
+.live-standby-center {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  padding: 24px 36px;
+  text-align: center;
+  cursor: pointer;
+}
+
+.live-standby-title {
+  font-size: 19px;
+  font-weight: 700;
+  color: #ffffff;
+  line-height: 1.4;
+  max-width: 540px;
+  text-shadow: 0 2px 14px rgba(2, 6, 23, 0.65);
+}
+
+.live-stage-playing-center {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px 36px;
+  text-align: center;
+  cursor: pointer;
+}
+
+.live-playing-title {
+  color: rgba(255, 255, 255, 0.85);
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: 0.4px;
+  text-shadow: 0 2px 12px rgba(2, 6, 23, 0.5);
+}
+
+.live-stage-hud {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  z-index: 5;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.2px;
+  background: rgba(15, 23, 42, 0.78);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  color: #f8fafc;
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+}
+
+/* 直播弹幕浮层（与移动端一致：最新 2 条讨论，两行错位展示） */
+.live-danmu-layer {
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  top: 46px;
+  z-index: 4;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  pointer-events: none;
+}
+
+.live-danmu-pill {
+  align-self: flex-start;
+  max-width: 84%;
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 10px;
+  border-radius: 99px;
+  background: rgba(7, 21, 43, 0.44);
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+  overflow: hidden;
+}
+
+.live-danmu-pill.lane-1 {
+  margin-left: 20px;
+}
+
+.live-danmu-author {
+  font-size: 11px;
+  font-weight: 600;
+  color: #6ee7b7;
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+.live-danmu-text {
+  font-size: 11px;
+  color: rgba(255, 255, 255, 0.9);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* 画面底部装饰性控制条 */
+.live-control-bar {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 10px 16px;
+  background: linear-gradient(180deg, transparent 0%, rgba(2, 6, 23, 0.72) 100%);
+}
+
+.live-ctrl-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  background: transparent;
+  color: rgba(255, 255, 255, 0.85);
+  font-size: 12.5px;
+  font-weight: 600;
+  padding: 4px 8px;
+  border-radius: 6px;
+}
+
+.live-ctrl-btn:hover {
+  background: rgba(255, 255, 255, 0.14);
+  color: #ffffff;
+}
+
+.live-ctrl-right {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.live-signal-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: #6ee7b7;
+  font-size: 11.5px;
+  font-weight: 600;
+}
+
+.signal-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #10b981;
+  box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.22);
+  flex-shrink: 0;
+}
+
+/* 右侧实时讨论卡片（固定高度、内部滚动、底部输入吸底） */
+.live-room-chat-card {
+  height: 100%;
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  box-shadow:
+    0 1px 2px rgba(15, 23, 42, 0.03),
+    0 8px 20px -14px rgba(15, 23, 42, 0.1);
+}
+
+.live-chat-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px 14px;
+  border-bottom: 1px solid #f1f5f9;
+  flex-shrink: 0;
+}
+
+.live-chat-head-left {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.live-online-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11px;
+  font-weight: 600;
+  color: #059669;
+  background: #ecfdf5;
+  border: 1px solid #d1fae5;
+  padding: 1.5px 7.5px;
+  border-radius: 999px;
+}
+
+.chat-filter-pills {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px;
+  border-radius: 7px;
+  background: #f1f5f9;
+}
+
+.chat-filter-btn {
+  padding: 3px 8px;
+  border-radius: 5.5px;
+  font-size: 11.5px;
+  font-weight: 500;
+  color: #64748b;
+  background: transparent;
+  transition: all 0.15s ease;
+}
+
+.chat-filter-btn:hover {
+  color: #0f172a;
+}
+
+.chat-filter-btn.active {
+  background: #ffffff;
+  color: #0f172a;
+  font-weight: 600;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.06);
+}
+
+.live-chat-list {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 6px 0;
+  scrollbar-width: thin;
+  scrollbar-color: #cbd5e1 transparent;
+}
+
+.live-chat-list::-webkit-scrollbar {
+  width: 4px;
+}
+
+.live-chat-list::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.live-chat-list::-webkit-scrollbar-thumb {
+  background: #cbd5e1;
+  border-radius: 999px;
+}
+
+.chat-item.is-sidebar-item {
+  padding: 9px 14px;
+  gap: 9px;
+}
+
+.chat-item.is-sidebar-item.is-host {
+  background: rgba(16, 185, 129, 0.045);
+}
+
+.chat-item.is-sidebar-item.is-host:hover {
+  background: rgba(16, 185, 129, 0.08);
+}
+
+.chat-av.is-sm {
+  width: 26px;
+  height: 26px;
+  font-size: 10.5px;
+  margin-top: 1px;
+}
+
+.chat-text.is-sidebar-text {
+  font-size: 13px;
+  line-height: 1.5;
+  margin-top: 2px;
+}
+
+.live-chat-empty {
+  padding: 36px 16px;
+  text-align: center;
+  font-size: 12.5px;
+  color: #94a3b8;
+}
+
+.live-chat-input-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+  border-top: 1px solid #f1f5f9;
+  background: #f8fafc;
+  flex-shrink: 0;
+}
+
+.chat-input.is-sidebar-input {
+  min-width: 0;
+  padding: 8px 11px;
+  font-size: 12.5px;
+}
+
+.chat-send.is-sidebar-send {
+  padding: 8px 14px;
+  font-size: 12.5px;
+  flex-shrink: 0;
+}
+
+/* 直播间讨论项基础样式 */
+.chat-head-title {
+  font-size: 14.5px;
+  font-weight: 700;
+  color: #0f172a;
+}
+
+.online-pill-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #10b981;
+  flex-shrink: 0;
+}
+
+.chat-item {
+  display: flex;
+  gap: 10px;
+  padding: 9px 18px;
+}
+
+.chat-item:hover {
+  background: #f8fafc;
+}
+
+.chat-av {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #ffffff;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.chat-body {
+  min-width: 0;
+  flex: 1;
+}
+
+.chat-name-row {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.chat-name {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: #64748b;
+}
+
+.chat-role {
+  font-size: 10px;
+  font-weight: 700;
+  color: #059669;
+  background: #ecfdf5;
+  border: 1px solid #a7f3d0;
+  padding: 0 6px;
+  border-radius: 999px;
+}
+
+.chat-time {
+  font-size: 11px;
+  color: #94a3b8;
+}
+
+.chat-text {
+  font-size: 13.5px;
+  color: #1e293b;
+  line-height: 1.55;
+  margin-top: 3px;
+  word-break: break-word;
+}
+
+.chat-input {
+  flex: 1;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  padding: 9px 13px;
+  font-size: 13px;
+  color: #0f172a;
+  background: #ffffff;
+}
+
+.chat-send {
+  padding: 9px 22px;
+  border-radius: 8px;
+  background: #10b981;
+  color: #ffffff;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.chat-send:hover {
+  background: #059669;
+}
+
+/* ==================== 一期横屏 16:9 增强：PPT+画中画、宽屏与小助理 ==================== */
+.detail-main-grid.is-live-room-grid.is-theater-wide {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.live-ppt-stage {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(135deg, #f8fafc 0%, #eef2ff 100%);
+  color: #0f172a;
+  padding: 46px 28px 54px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.live-ppt-slide {
+  max-width: 78%;
+}
+
+.live-ppt-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: #64748b;
+  margin-bottom: 10px;
+}
+
+.live-ppt-page {
+  background: #dbeafe;
+  color: #1d4ed8;
+  padding: 2px 7px;
+  border-radius: 4px;
+}
+
+.live-ppt-headline {
+  font-size: 20px;
+  font-weight: 800;
+  color: #0f172a;
+  line-height: 1.35;
+  margin-bottom: 16px;
+}
+
+.live-ppt-cards {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+}
+
+.live-ppt-card {
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.lpc-k { font-size: 11px; color: #64748b; }
+.lpc-v { font-size: 16px; font-weight: 800; color: #059669; }
+.lpc-d { font-size: 11px; color: #475569; }
+
+.live-pip-camera {
+  position: absolute;
+  right: 16px;
+  bottom: 52px;
+  width: 196px;
+  padding: 12px 10px 8px;
+  border-radius: 10px;
+  background: linear-gradient(145deg, #1e293b 0%, #0f172a 100%);
+  border: 1.5px solid rgba(255, 255, 255, 0.28);
+  box-shadow: 0 10px 24px rgba(15, 23, 42, 0.4);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  z-index: 4;
+}
+
+.pip-avatars {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.pip-person {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+}
+
+.pip-av {
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  object-fit: cover;
+  border: 1.5px solid rgba(255, 255, 255, 0.4);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 13px;
+  font-weight: 700;
+  color: #ffffff;
+}
+
+.pip-av.is-guest-fb {
+  background: #059669;
+}
+
+.pip-nm {
+  font-size: 10.5px;
+  color: #e2e8f0;
+}
+
+.pip-live-cap {
+  font-size: 10px;
+  color: #94a3b8;
+}
+
+.guest-inline-label {
+  color: #059669;
+  font-weight: 600;
+}
+
+.chat-role.is-assistant {
+  color: #1d4ed8;
+  background: #eff6ff;
+  border-color: #bfdbfe;
 }
 </style>

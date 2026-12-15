@@ -252,6 +252,28 @@ const remainingRouter: AppRouteRecordRaw[] = [
     }
   },
   {
+    path: '/cms/live-broadcast/:id?',
+    component: () => import('@/views/cms/interaction/broadcast.vue'),
+    name: 'CmsLiveBroadcast',
+    meta: {
+      hidden: true,
+      title: '网页开播台',
+      noTagsView: true,
+      noCache: true
+    }
+  },
+  {
+    path: '/cms/live-console/:id?',
+    component: () => import('@/views/cms/interaction/console.vue'),
+    name: 'CmsLiveConsole',
+    meta: {
+      hidden: true,
+      title: '直播中控台',
+      noTagsView: true,
+      noCache: true
+    }
+  },
+  {
     path: '/404',
     component: () => import('@/views/Error/404.vue'),
     name: 'NoFound',

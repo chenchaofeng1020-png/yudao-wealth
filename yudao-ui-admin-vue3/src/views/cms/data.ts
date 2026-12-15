@@ -1,4 +1,4 @@
-import { User, Post, Column, Course, LiveSession, MemberRecord, TencentMeetingRecord } from './types';
+import { User, Post, Column, Course, LiveSession, MemberRecord, TencentMeetingRecord, LiveSettings, LivePurchaseOrderRecord, CourseStudyRecord, LiveViewRecord } from './types';
 import avatarMark from './assets/avatar_mark.png';
 import avatarRich from './assets/avatar_rich.png';
 import avatarJohn from './assets/avatar_john.png';
@@ -533,6 +533,22 @@ export const columnsMock: Column[] = [
   }
 ];
 
+// 课程分类（后台「分类设置」维护，后台筛选与 C 端课程页分类 tab 共用）
+export const courseCategoriesMock: string[] = ['基础与工具', '市场与产业', '策略与实战'];
+
+// 课程购买记录生成：批量生成订单明细，供详情页分页演示
+const genCourseOrders = (count: number, amount: number): LivePurchaseOrderRecord[] => {
+  const names = ['王倩', '刘子航', '陈亦飞', '赵一鸣', '周芷若', '孙嘉禾', '吴桐', '郑好', '何雨欣', '杨帆', '许诺', '林晚', '苏黎', '顾北', '沈南', '江白', '陆瑶', '方远', '秦深', '宋雨'];
+  const pad = (n: number, len = 2) => String(n).padStart(len, '0');
+  return Array.from({ length: count }, (_, i) => ({
+    id: `TR202611${pad((i % 28) + 1)}${pad((i * 7) % 24)}${pad((i * 13) % 60)}${pad((i * 137) % 100000, 5)}`,
+    user: names[i % names.length],
+    amount,
+    paidAt: `11-${pad((i % 28) + 1)} ${pad((i * 7) % 24)}:${pad((i * 13) % 60)}`,
+    status: (i + 1) % 9 === 0 ? 'refunded' : 'paid'
+  } as LivePurchaseOrderRecord));
+};
+
 export const coursesMock: Course[] = [
   {
     id: 'course-1',
@@ -541,19 +557,36 @@ export const coursesMock: Course[] = [
     cover: 'https://images.unsplash.com/photo-1590283603385-17ffb3a7f29f?w=500&auto=format&fit=crop&q=80',
     instructor: '老林说宏观',
     instructorTitle: '前公募投资总监',
+    instructorAvatar: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150&auto=format&fit=crop&q=80',
+    category: '基础与工具',
+    modules: ['基金筛选', '风格漂移', '组合构建', '智能止盈'],
     totalDuration: '8小时35分钟',
     lessonsCount: 18,
     completedLessons: 6,
-    level: '初级入门',
     price: 499,
+    originPrice: 899,
     studentsCount: 1120,
     status: 'published',
+    isFeatured: true,
+    shelfTime: '2026-09-10 10:00',
+    orderCount: 1186,
+    revenue: 591814,
+    completionRate: 34,
+    avgCompletedLessons: 6,
+    studyRecords: [
+      { id: 'sr-101', user: '王倩', completedCount: 7, lastStudyAt: '12-08 21:14' },
+      { id: 'sr-102', user: '陈亦飞', completedCount: 12, lastStudyAt: '12-07 08:22' },
+      { id: 'sr-103', user: '周芷若', completedCount: 9, lastStudyAt: '12-05 22:03' },
+      { id: 'sr-104', user: '刘子航', completedCount: 4, lastStudyAt: '12-06 19:40' },
+      { id: 'sr-105', user: '赵一鸣', completedCount: 2, lastStudyAt: '11-05 20:11' }
+    ],
+    purchaseOrders: genCourseOrders(26, 499),
     lessons: [
-      { id: 'ls-1', title: '第01课：基金筛选的“四象限法则”', duration: '24:30', isFreeTrial: true, completed: true },
-      { id: 'ls-2', title: '第02课：一眼看穿基金经理的重仓与换手率', duration: '31:15', isFreeTrial: true, completed: true },
-      { id: 'ls-3', title: '第03课：红利与价值风格基金的定投曲线', duration: '28:40', isFreeTrial: false, completed: true },
-      { id: 'ls-4', title: '第04课：海外QDII基金跨市场配置指南', duration: '35:20', isFreeTrial: false, completed: false },
-      { id: 'ls-5', title: '第05课：如何利用指数估值百分位进行智能止盈', duration: '29:50', isFreeTrial: false, completed: false }
+      { id: 'ls-1', title: '第01课：基金筛选的“四象限法则”', duration: '24:30', isFreeTrial: true, completed: true, summary: '从业绩、风控、规模、费率四个维度建立基金初筛框架。', videoName: '01-基金筛选四象限法则.mp4' },
+      { id: 'ls-2', title: '第02课：一眼看穿基金经理的重仓与换手率', duration: '31:15', isFreeTrial: true, completed: true, summary: '通过持仓穿透与换手特征识别基金经理的真实操作风格。', videoName: '02-重仓与换手率.mp4' },
+      { id: 'ls-3', title: '第03课：红利与价值风格基金的定投曲线', duration: '28:40', isFreeTrial: false, completed: true, summary: '红利低波资产的周期属性与不同市况下的定投节奏。', videoName: '03-红利与价值定投曲线.mp4' },
+      { id: 'ls-4', title: '第04课：海外QDII基金跨市场配置指南', duration: '35:20', isFreeTrial: false, completed: false, summary: 'QDII 额度、汇率与费率摩擦对跨市场配置的影响。', videoName: '04-QDII跨市场配置.mp4' },
+      { id: 'ls-5', title: '第05课：如何利用指数估值百分位进行智能止盈', duration: '29:50', isFreeTrial: false, completed: false, summary: '估值百分位分批止盈的触发条件与回测数据。', videoName: '05-指数估值智能止盈.mp4' }
     ]
   },
   {
@@ -563,16 +596,116 @@ export const coursesMock: Course[] = [
     cover: 'https://images.unsplash.com/photo-1579532537598-459ecdaf39cc?w=500&auto=format&fit=crop&q=80',
     instructor: '李默然',
     instructorTitle: '固收+资深策略师',
+    instructorAvatar: 'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=150&auto=format&fit=crop&q=80',
+    category: '策略与实战',
+    modules: ['双低轮动', '强赎博弈', '保底机制'],
     totalDuration: '6小时20分钟',
     lessonsCount: 12,
     completedLessons: 2,
-    level: '进阶实战',
     price: 399,
+    originPrice: 699,
     studentsCount: 780,
     status: 'published',
+    isFeatured: true,
+    shelfTime: '2026-10-08 14:30',
+    orderCount: 756,
+    revenue: 301644,
+    completionRate: 41,
+    avgCompletedLessons: 5,
+    studyRecords: [
+      { id: 'sr-201', user: '郑好', completedCount: 11, lastStudyAt: '12-07 23:02' },
+      { id: 'sr-202', user: '孙嘉禾', completedCount: 6, lastStudyAt: '12-08 20:15' },
+      { id: 'sr-203', user: '吴桐', completedCount: 3, lastStudyAt: '12-04 13:50' }
+    ],
+    purchaseOrders: genCourseOrders(17, 399),
     lessons: [
-      { id: 'ls-201', title: '第01课：认识可转债——散户能碰的最好防守反击武器', duration: '22:10', isFreeTrial: true, completed: true },
-      { id: 'ls-202', title: '第02课：纯债价值、转股溢价率与双低策略核心算法', duration: '34:45', isFreeTrial: false, completed: false }
+      { id: 'ls-201', title: '第01课：认识可转债——散户能碰的最好防守反击武器', duration: '22:10', isFreeTrial: true, completed: true, summary: '可转债的债底保护、转股期权与 T+0 交易特性。', videoName: '01-认识可转债.mp4' },
+      { id: 'ls-202', title: '第02课：纯债价值、转股溢价率与双低策略核心算法', duration: '34:45', isFreeTrial: false, completed: false, summary: '双低值计算、轮动池构建与调仓纪律。', videoName: '02-双低策略核心算法.mp4' }
+    ]
+  },
+  {
+    id: 'course-3',
+    title: '财报识谎：从三大报表拆穿业绩粉饰',
+    description: '看懂资产负债表、利润表与现金流量表的勾稽关系，识别财务粉饰的十二个典型信号。',
+    cover: 'https://images.unsplash.com/photo-1454165804606-c3d57bc86b40?w=500&auto=format&fit=crop&q=80',
+    instructor: 'Rich',
+    instructorTitle: '核心合伙人 / 金融资管高管',
+    instructorAvatar: 'https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?w=150&auto=format&fit=crop&q=80',
+    category: '基础与工具',
+    modules: ['勾稽关系', '粉饰信号', '现金流验证'],
+    totalDuration: '4小时52分钟',
+    lessonsCount: 9,
+    completedLessons: 0,
+    price: 299,
+    originPrice: 599,
+    studentsCount: 426,
+    status: 'published',
+    isFeatured: false,
+    shelfTime: '2026-11-18 09:00',
+    orderCount: 410,
+    revenue: 122590,
+    completionRate: 28,
+    avgCompletedLessons: 3,
+    studyRecords: [
+      { id: 'sr-301', user: '杨帆', completedCount: 5, lastStudyAt: '12-06 18:44' },
+      { id: 'sr-302', user: '何雨欣', completedCount: 2, lastStudyAt: '12-08 09:31' }
+    ],
+    purchaseOrders: genCourseOrders(12, 299),
+    lessons: [
+      { id: 'ls-301', title: '第01课：三大报表的全景勾稽关系', duration: '26:05', isFreeTrial: true, completed: false, summary: '利润、资产与现金流之间的联动验证路径。', videoName: '01-三大报表勾稽关系.mp4' },
+      { id: 'ls-302', title: '第02课：收入确认的十二个粉饰信号', duration: '31:40', isFreeTrial: false, completed: false, summary: '应收异常、客户集中与四季度突击收入的识别要点。', videoName: '02-收入粉饰信号.mp4' }
+    ]
+  },
+  {
+    id: 'course-4',
+    title: '全球资产配置白皮书课（录制中）',
+    description: '从美林时钟到全天候策略，搭建跨股、债、金、油的全球大类资产配置框架。',
+    cover: 'https://images.unsplash.com/photo-1460925895917-afdab827c52f?w=500&auto=format&fit=crop&q=80',
+    instructor: 'John',
+    instructorTitle: '特邀专家 / 国际证券特约研究员',
+    instructorAvatar: 'https://images.unsplash.com/photo-1506794778202-cad84cf45f1d?w=150&auto=format&fit=crop&q=80',
+    category: '策略与实战',
+    modules: ['美林时钟', '全天候', '跨市场对冲'],
+    totalDuration: '—',
+    lessonsCount: 0,
+    completedLessons: 0,
+    price: 0,
+    studentsCount: 0,
+    status: 'draft',
+    isFeatured: false,
+    orderCount: 0,
+    revenue: 0,
+    lessons: []
+  },
+  {
+    id: 'course-5',
+    title: '期权入门与备兑策略实操（旧版）',
+    description: '期权基础合约要素、希腊字母与备兑开仓实操（已下架，待新版录制后重新上架）。',
+    cover: 'https://images.unsplash.com/photo-1611974789855-9c2a0a7236a3?w=500&auto=format&fit=crop&q=80',
+    instructor: 'Rich',
+    instructorTitle: '核心合伙人 / 金融资管高管',
+    instructorAvatar: 'https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?w=150&auto=format&fit=crop&q=80',
+    category: '基础与工具',
+    modules: ['合约要素', '希腊字母', '备兑开仓'],
+    totalDuration: '5小时18分钟',
+    lessonsCount: 10,
+    completedLessons: 0,
+    price: 359,
+    originPrice: 599,
+    studentsCount: 352,
+    status: 'archived',
+    isFeatured: false,
+    shelfTime: '2026-06-15 11:00',
+    orderCount: 348,
+    revenue: 124932,
+    completionRate: 46,
+    avgCompletedLessons: 5,
+    studyRecords: [
+      { id: 'sr-501', user: '许诺', completedCount: 8, lastStudyAt: '10-15 21:20' }
+    ],
+    purchaseOrders: genCourseOrders(8, 359),
+    lessons: [
+      { id: 'ls-501', title: '第01课：期权合约要素与四类基本头寸', duration: '28:00', isFreeTrial: true, completed: false, summary: '权利金、行权价与到期日的基本要素拆解。', videoName: '01-期权合约要素.mp4' }
     ]
   }
 ];
@@ -619,15 +752,33 @@ export const mallProductsMock: { id: string; name: string; price: number }[] = [
 
 export const tencentMeetingsMock: TencentMeetingRecord[] = [
   {
+    id: 'tm-live-1',
+    meetingCode: '372615804',
+    title: '【盘后直播】收盘快评：缩量反弹下的主线确认与仓位应对',
+    columnTag: '市场行情',
+    columnId: 'col-ai-5',
+    summary: '——',
+    creator: '志诚',
+    creatorAvatar: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=150&auto=format&fit=crop&q=80',
+    status: 'live',
+    orientation: 'landscape',
+    scheduledStartTime: '2026-12-06 20:00',
+    actualStartTime: '2026-12-06 19:58',
+    joinUrl: 'https://meeting.tencent.com/dm/372615804',
+    participantsCount: 685,
+    cover: 'https://images.unsplash.com/photo-1611974789855-9c2a0a7236a3?w=800&auto=format&fit=crop&q=80',
+  },
+  {
     id: 'tm-1',
     meetingCode: '215342596',
     title: '【AI产业】剖析: 全球AI算力基础设施与芯片产业链全景深度剖析',
     columnTag: '板块机会',
     columnId: 'col-ai-1',
-    summary: '——',
+    summary: '梳理光模块、HBM存储与先进封装最新排产追踪，评估四季度北美云厂商 Capex 资本开支指引。',
     creator: '志诚',
     creatorAvatar: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=150&auto=format&fit=crop&q=80',
     status: 'upcoming',
+    orientation: 'landscape',
     scheduledStartTime: '2027-03-05 09:00',
     actualStartTime: '——',
     joinUrl: 'https://meeting.tencent.com/dm/215342596',
@@ -638,12 +789,17 @@ export const tencentMeetingsMock: TencentMeetingRecord[] = [
     title: '【AI趋势】解析: 2026 自主智能体 Agent 产业落地与推理架构',
     columnTag: '板块机会',
     columnId: 'col-ai-2',
-    summary: '——',
+    summary: '拆解多模态 Agent 在企业级工作流中的商业闭环，测算推理侧算力消耗斜率与核心受益环节。',
     creator: '若琪',
     creatorAvatar: 'https://images.unsplash.com/photo-1580489944761-15a19d654956?w=150&auto=format&fit=crop&q=80',
-    status: 'upcoming',
+    status: 'live',
+    orientation: 'landscape',
     scheduledStartTime: '2026-09-28 14:00',
-    actualStartTime: '——',
+    actualStartTime: '2026-09-28 13:57',
+    participantsCount: 412,
+    cover: 'https://images.unsplash.com/photo-1639322537228-f710d846310a?w=1280&h=720&fit=crop&q=85',
+    guests: [{ name: '陈博', title: '半导体首席分析师' }],
+    assistants: ['小助理-安安'],
     joinUrl: 'https://meeting.tencent.com/dm/673134016',
   },
   {
@@ -708,13 +864,17 @@ export const tencentMeetingsMock: TencentMeetingRecord[] = [
     title: '【金融产品】分析: 结构化固收+与科技创新主题 ETF 避险实操',
     columnTag: '配置思考',
     columnId: 'col-ai-6',
-    summary: '——',
+    summary: '梳理结构化固收+工具适用边界与高股息底仓风险平衡实操。',
     creator: '若琪',
     creatorAvatar: 'https://images.unsplash.com/photo-1580489944761-15a19d654956?w=150&auto=format&fit=crop&q=80',
-    status: 'upcoming',
+    status: 'finished',
+    orientation: 'landscape',
+    recordStatus: 'ready',
     scheduledStartTime: '2026-09-18 19:00',
-    actualStartTime: '——',
+    actualStartTime: '2026-09-18 19:02',
+    participantsCount: 348,
     joinUrl: 'https://meeting.tencent.com/dm/340592206',
+    cover: 'https://images.unsplash.com/photo-1460925895917-afdab827c52f?w=800&auto=format&fit=crop&q=80',
   },
   {
     id: 'tm-8',
@@ -726,6 +886,8 @@ export const tencentMeetingsMock: TencentMeetingRecord[] = [
     creator: '志诚',
     creatorAvatar: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=150&auto=format&fit=crop&q=80',
     status: 'finished',
+    orientation: 'landscape',
+    recordStatus: 'ready',
     scheduledStartTime: '2026-09-17 21:05',
     actualStartTime: '2026-09-17 21:01',
     recordDuration: '1小时38分钟',
@@ -738,10 +900,24 @@ export const tencentMeetingsMock: TencentMeetingRecord[] = [
     replayPrice: 49,
     originPrice: 99,
     isPurchased: false,
-    purchasedCount: 842,
+    purchasedCount: 36,
     participantsCount: 1260,
     cover: 'https://images.unsplash.com/photo-1590283603385-17ffb3a7f29f?w=800&auto=format&fit=crop&q=80',
-    minutesMarkdown: "1. Token 经济学模型与推理算力成本测算：单次推理成本在未来 18 个月预计下降 70%，推动边缘计算爆发。\n2. 云厂商 MaaS 转型路径：自研芯片替代率正从 15% 提升至 35%，混合云私有化部署成为大客户刚需。\n3. 产业链验证：梳理了光模块、液冷与先进封装核心供应商的三季报预期与确定性订单能见度。\n4. 星友连线答疑：重点解答了关于英伟达芯片量产交付周期与二阶导标的估值溢价问题。"
+    minutesMarkdown: `### 一、本场直播核心议程
+
+1. **Token 经济学模型与推理算力成本测算**：单次推理成本在未来 18 个月预计下降 70%，推动边缘计算爆发。
+2. **云厂商 MaaS 转型路径**：自研芯片替代率正从 15% 提升至 35%，混合云私有化部署成为大客户刚需。
+3. **产业链验证**：梳理了光模块、液冷与先进封装核心供应商的三季报预期与确定性订单能见度。
+
+### 二、关键资产观察框架
+
+| 核心环节 | 需求驱动逻辑 | 跟踪观测指标 |
+| :--- | :--- | :--- |
+| 云端推理卡 | 多步反思链消耗倍数扩张 | 单百万 Token 推理成本 |
+| 光互联与交换 | 集群间 KV-Cache 高速同步 | 800G / 1.6T 放量指引 |
+| 行业 SaaS 龙头 | 按效果计费替代传统席位制 | AI ARR 占比及净留存率 |
+
+> 完整图文纪要向会员限免期及单场已购用户开放，点击上方章节锚点可快速定位回放节点。`
   },
   {
     id: 'tm-9',
@@ -753,12 +929,8 @@ export const tencentMeetingsMock: TencentMeetingRecord[] = [
     creator: '若琪',
     creatorAvatar: 'https://images.unsplash.com/photo-1580489944761-15a19d654956?w=150&auto=format&fit=crop&q=80',
     status: 'finished',
-    scheduledStartTime: '2026-09-12 20:00',
-    actualStartTime: '2026-09-12 19:58',
-    recordDuration: '2小时05分钟',
-    recordSize: '1.85 GB',
-    recordUrl: 'https://cdn.wealth-circle.com/tencent-meeting/rec_790735112.mp4',
-    joinUrl: 'https://meeting.tencent.com/dm/790735112',
+    orientation: 'portrait',
+    recordStatus: 'ready',
     isOnShelf: true,
     shelfTime: '2026-09-12 22:40',
     daysSinceShelf: 4,
@@ -1152,6 +1324,220 @@ export const tencentMeetingsMock: TencentMeetingRecord[] = [
     cover: 'https://images.unsplash.com/photo-1551288049-bebda4e38f71?w=800&auto=format&fit=crop&q=80',
   }
 ];
+
+// ===== 直播场次补充 mock：流名称 / 推流信息 / 观看与订单统计 / 购买记录 =====
+const STREAM_CHARS = 'abcdefghijkmnpqrstuvwxyz23456789';
+
+// 由种子稳定生成 8 位流码（形如 live-a7xk92mf，刷新后保持一致）
+export const genStreamCode = (seed: string) => {
+  let h = 0;
+  for (let i = 0; i < seed.length; i++) {
+    h = (h * 31 + seed.charCodeAt(i)) >>> 0;
+  }
+  let code = '';
+  for (let i = 0; i < 8; i++) {
+    h = (h * 48271) % 2147483647;
+    code += STREAM_CHARS[h % STREAM_CHARS.length];
+  }
+  return 'live-' + code;
+};
+
+// 按流名称分配推流地址 / 密钥 / 播放地址（既有场次与新建直播共用同一套 mock 规则）
+export const buildLiveStreamMock = (streamCode: string) => ({
+  streamCode,
+  pushUrl: `rtmp://push.wealthplanet.cn/live/${streamCode}?txSecret=8f3b${streamCode.slice(5)}`,
+  pushKey: '8f3b7c2e91a5d640',
+  playUrl: `https://play.wealthplanet.cn/live/${streamCode}.flv`,
+});
+
+const pad2 = (n: number) => String(n).padStart(2, '0');
+const cbTime = (h: number, min: number, s: number) => `${pad2(h)}:${pad2(min)}:${pad2(s)}`;
+
+// 按昵称稳定生成演示手机号（同一用户每次刷新保持一致）
+const genMockPhone = (name: string) => {
+  let h = 0;
+  for (let i = 0; i < name.length; i++) {
+    h = (h * 31 + name.charCodeAt(i)) >>> 0;
+  }
+  return `1${[3, 5, 7, 8][h % 4]}${String(h % 1000000000).padStart(9, '0')}`;
+};
+
+// 给既有 mock 场次统一补齐推流、统计、预约、中控互动与回放字段（一期全量横屏 16:9）
+tencentMeetingsMock.forEach((m, idx) => {
+  Object.assign(m, buildLiveStreamMock(genStreamCode(m.id)));
+  m.orientation = 'landscape';
+  m.broadcastLayout = m.broadcastLayout || 'pip';
+  if (!m.guests) {
+    m.guests = idx % 2 === 0
+      ? [{ name: idx % 4 === 0 ? '陈博' : '林致远', title: idx % 4 === 0 ? '半导体首席分析师' : '宏观策略合伙人' }]
+      : [];
+  }
+  if (!m.assistants) {
+    m.assistants = ['小助理-安安'];
+  }
+  m.allMuted = m.allMuted ?? false;
+  if (!m.recordStatus) {
+    m.recordStatus = m.status === 'finished' ? 'ready' : 'none';
+  }
+  m.chatEnabled = m.chatEnabled ?? true;
+  m.likeEnabled = m.likeEnabled ?? true;
+  m.reserveEnabled = m.reserveEnabled ?? true;
+  m.pinnedNotice = m.pinnedNotice ?? '欢迎进入闭门直播间，本场 PPT 资料与测算表可在配套专栏研读。';
+  m.mutedUsers = m.mutedUsers ?? (m.status === 'live' ? ['广告号882'] : []);
+
+  const totalWatch = m.participantsCount ?? (m.status === 'finished' ? 300 + idx * 13 : 0);
+  m.watchCount = totalWatch;
+  m.peakOnline = totalWatch ? Math.round(totalWatch * (m.status === 'live' ? 1.0 : 0.72)) : 0;
+  m.reservedCount = m.status === 'upcoming'
+    ? 280 + idx * 24
+    : Math.max(totalWatch ? Math.round(totalWatch * 0.42) : 320, 320 + idx * 18);
+  m.stay15mCount = totalWatch ? Math.round(totalWatch * 0.76) : 0;
+  m.avgWatchMinutes = totalWatch ? 44 + (idx % 5) * 6 : 0;
+  m.interactionsCount = totalWatch ? Math.round(totalWatch * 0.46) : 0;
+  m.likesCount = totalWatch ? Math.round(totalWatch * 0.62) : 0;
+  m.replayWatchCount = m.status === 'finished' ? Math.round(totalWatch * 0.66) : 0;
+  m.orderCount = m.purchasedCount ?? 0;
+  m.replayRevenue = (m.replayPrice ?? 0) * m.orderCount;
+  m.terminalStats = { h5: 62, pc: 27, ios: 11 };
+
+  const peak = m.peakOnline || 360;
+  m.onlineCurve = [
+    { time: '20:00', count: Math.round(peak * 0.35) },
+    { time: '20:15', count: Math.round(peak * 0.68) },
+    { time: '20:30', count: Math.round(peak * 0.88) },
+    { time: '20:42', count: peak, note: '核心图表拆解峰值' },
+    { time: '21:00', count: Math.round(peak * 0.91) },
+    { time: '21:15', count: Math.round(peak * 0.84) },
+    { time: '21:30', count: Math.round(peak * 0.72) },
+    { time: '21:45', count: Math.round(peak * 0.56) }
+  ];
+
+  const off = idx % 7;
+  if (m.status === 'live') {
+    m.callbackEvents = [
+      { time: cbTime(20, 15 + off, 3), tag: '推流回调', text: '推流成功 · 状态→直播中' },
+    ];
+  } else if (m.status === 'finished') {
+    m.callbackEvents = [
+      { time: cbTime(19, 2 + off, 15), tag: '推流回调', text: '推流成功 · 状态→直播中' },
+      { time: cbTime(20, 31 + off, 47), tag: '断流回调', text: '推流断开 · 状态→已结束' },
+      { time: cbTime(20, 35 + off, 2), tag: '录制完成回调', text: '录制文件已生成 · 待上架' },
+    ];
+  } else if (m.status === 'upcoming') {
+    m.callbackEvents = [
+      { time: cbTime(18, 40 + off, 0), tag: '场次回调', text: '场次已创建，等待推流开播' },
+    ];
+  }
+
+  m.liveComments = [
+    { id: `cmt-${m.id}-0`, user: m.assistants?.[0] || '小助理-安安', role: 'assistant', content: '欢迎大家进入闭门直播间，PPT 配套数据表已上传专栏，有疑问直接发在讨论区~', time: '19:59' },
+    { id: `cmt-${m.id}-1`, user: '老周', role: 'member', content: '前排占座！今天盘后缩量反弹得挺突然，正好想听主讲拆解下成交额结构。', time: '20:01' },
+    { id: `cmt-${m.id}-2`, user: 'Wendy', role: 'member', content: '声音和 PPT 画面都很清晰，延迟也不高。', time: '20:03' },
+    { id: `cmt-${m.id}-3`, user: '大熊', role: 'member', content: '今天算力和半导体尾盘回流明显，是机构回补还是游资博弈？', time: '20:06' },
+    { id: `cmt-${m.id}-4`, user: '阿May', role: 'member', content: '笔记已备好，坐等第 6 页的行业景气度对比表。', time: '20:09' },
+    { id: `cmt-${m.id}-5`, user: '陈一鸣', role: 'member', content: '美债10Y收益率如果破4%，高股息和成长风格怎么权衡？', time: '20:14', featured: true },
+    { id: `cmt-${m.id}-6`, user: m.creator || '主讲', role: 'host', content: '如果破4%，建议高股息守住底仓，成长方向等右侧量能确认再加仓，后面图表会重点展开。', time: '20:16' },
+    { id: `cmt-${m.id}-7`, user: '林若水', role: 'member', content: '这页框架图非常清晰，节奏比以前清楚很多。', time: '20:19' },
+    { id: `cmt-${m.id}-8`, user: '周子昂', role: 'member', content: '请问四季度黄金还适合继续定投吗？还是等回调到均线附近？', time: '20:20', featured: true },
+    { id: `cmt-${m.id}-9`, user: '广告号882', role: 'member', content: '加微免费领内部牛股代码...', time: '20:21', blockedSensitive: true, deleted: true },
+    { id: `cmt-${m.id}-10`, user: '峰哥', role: 'member', content: '红利低波这两天波动很小，作为组合压舱石心里踏实不少。', time: '20:23' },
+    { id: `cmt-${m.id}-11`, user: '岚姐', role: 'member', content: '上个月按主讲说的控制单行业仓位不超过 20%，这次回撤少了一半。', time: '20:25', featured: true },
+    { id: `cmt-${m.id}-12`, user: '可乐', role: 'member', content: '主讲刚才提到的分红率测算口径，包含年中特别分红吗？', time: '20:27' },
+    { id: `cmt-${m.id}-13`, user: m.assistants?.[0] || '小助理-安安', role: 'assistant', content: '包含最近四个季度滚动分红口径，明细表在专栏第 3 篇附件里可直接下载查看。', time: '20:29' },
+    { id: `cmt-${m.id}-14`, user: '森林', role: 'member', content: '光模块和北美云厂商资本开支的关联度讲得太透彻了，刚把估值模型截图保存了。', time: '20:32' },
+    { id: `cmt-${m.id}-15`, user: 'Lisa', role: 'member', content: '如果后续成交量放大到 1.8 万亿以上，主线会切到顺周期还是继续围绕硬科技？', time: '20:35', featured: true },
+    { id: `cmt-${m.id}-16`, user: '南希', role: 'member', content: '请问本次直播回放大概播完多久后会上架专栏？', time: '20:38' },
+    { id: `cmt-${m.id}-17`, user: '游客7491', role: 'member', content: '外部带单群发个二维码拉人', time: '20:39', blockedSensitive: true, deleted: true },
+    { id: `cmt-${m.id}-18`, user: m.creator || '主讲', role: 'host', content: '放量初期先看景气度率先兑现的科技龙头，回放一般结束 15 分钟内自动转码上架。', time: '20:41' }
+  ];
+
+  m.replayChapters = [
+    { timeLabel: '00:00:00', title: '开场宏观框架与核心变量定调' },
+    { timeLabel: '00:25:10', title: '核心产业与资金流向对比拆解' },
+    { timeLabel: '00:55:00', title: '四季度仓位结构与风险控制答疑' }
+  ];
+
+  const reserveUsers = ['陈一鸣', '林若水', '周子昂', '何小风', 'Wendy', '老周', '大熊', '阿May'];
+  m.reservations = reserveUsers.map((u, rIdx) => ({
+    id: `res-${m.id}-${rIdx + 1}`,
+    user: u,
+    phone: genMockPhone(u),
+    memberRole: rIdx % 4 === 3 ? '普通用户' : '年度会员',
+    reservedAt: `09-${pad2(15 + (rIdx % 10))} ${pad2(10 + rIdx)}:${pad2((rIdx * 13) % 60)}`,
+    remindSent: true,
+    attendance: m.status === 'upcoming'
+      ? 'absent'
+      : rIdx % 4 === 3
+        ? 'absent'
+        : rIdx % 3 === 2 && m.status === 'finished'
+          ? 'watched_replay'
+          : 'watched_live'
+  }));
+
+  if (m.status === 'finished') {
+    m.whitelist = ['陈博（嘉宾）', '小助理-安安'];
+    const day = String((m.actualStartTime && m.actualStartTime !== '——' ? m.actualStartTime : m.scheduledStartTime) || '2026-11-20 20:00').slice(5, 10);
+    const amount = m.replayPrice ?? 59;
+    const orderUsers = ['峰哥', '岚姐', '森林', '一v莉', '秋单', 'Wendy', '老周', '阿May', '大熊', '可乐', 'Lisa', '老猫', '一鸣', '南希', '青龙', '小满'];
+    const orderCount = 22 + ((idx * 5) % 12);
+    const orderSeq = (n: number) => `TR${(m.meetingCode || '000000000').padEnd(9, '0')}${pad2(idx + 1)}${pad2(n)}`;
+    m.purchaseOrders = Array.from({ length: orderCount }, (_, n) => ({
+      id: orderSeq(n + 1),
+      user: orderUsers[n % orderUsers.length],
+      phone: genMockPhone(orderUsers[n % orderUsers.length]),
+      amount,
+      paidAt: `${day} ${pad2(20 + (n % 3))}:${pad2((n * 17) % 60)}`,
+      status: (n + 1) % 9 === 0 ? 'refunded' : 'paid'
+    } as LivePurchaseOrderRecord));
+    const viewUsers = ['峰哥', 'Wendy', '老周', '岚姐', '大熊', '可乐', 'Lisa', '森林', '老猫', '南希', '一鸣', '青龙'];
+    const terminals: LiveViewRecord['terminal'][] = ['移动 H5', 'PC Web', 'iOS App'];
+    const viewCount = 8 + ((idx * 3) % 6);
+    m.viewRecords = Array.from({ length: viewCount }, (_, n) => {
+      const source: LiveViewRecord['source'] = n % 4 === 0 ? 'both' : n % 3 === 2 ? 'replay' : 'live';
+      const user = viewUsers[n % viewUsers.length];
+      return {
+        id: `lv-${m.id}-${n + 1}`,
+        user,
+        phone: genMockPhone(user),
+        userRole: n % 5 === 4 ? '单购用户' : '年度会员',
+        source,
+        terminal: terminals[n % terminals.length],
+        watchDuration: source === 'both'
+          ? `1小时${pad2(10 + (n * 5) % 25)}分钟`
+          : `${pad2(18 + ((n * 9) % 40))}分钟`,
+        interactionsCount: (n % 4) + 1,
+        lastWatchAt: source === 'live'
+          ? `${day} ${pad2(20 + (n % 2))}:${pad2((n * 13) % 60)}`
+          : `12-${pad2(((n + idx) % 8) + 1)} ${pad2(19 + (n % 3))}:${pad2((n * 23) % 60)}`
+      };
+    });
+  } else if (m.status === 'live') {
+    const viewUsers = ['峰哥', 'Wendy', '老周', '岚姐', '大熊', '可乐', 'Lisa', '森林'];
+    const terminals: LiveViewRecord['terminal'][] = ['移动 H5', 'PC Web', 'iOS App'];
+    const viewCount = 5 + ((idx * 3) % 4);
+    m.viewRecords = Array.from({ length: viewCount }, (_, n) => ({
+      id: `lv-${m.id}-${n + 1}`,
+      user: viewUsers[n % viewUsers.length],
+      phone: genMockPhone(viewUsers[n % viewUsers.length]),
+      userRole: '年度会员',
+      source: 'live',
+      terminal: terminals[n % terminals.length],
+      watchDuration: `${pad2(8 + ((n * 9) % 40))}分钟`,
+      interactionsCount: (n % 3) + 1,
+      lastWatchAt: '今天 ' + pad2(20 + (n % 2)) + ':' + pad2((n * 17) % 60)
+    }));
+  }
+});
+
+// ===== 直播设置 mock：推流/播放鉴权 KEY、事件回调地址、推流画质档位（页头「直播设置」弹窗维护） =====
+export const liveSettingsMock: LiveSettings = {
+  pushKeyPrimary: 'tx-push-primary-9f3a2b7c1d4e8f60',
+  pushKeyBackup: 'tx-push-backup-3c5d8e2a91b4f076',
+  playKey: 'tx-play-7e2f9a4c6d3b5810',
+  callbackKey: 'tx-callback-1a8d4f7c2e9b3065',
+  callbackUrl: 'https://api.wealth-circle.com/api/live/callback',
+  quality: 'sd',
+};
 
 export const membersMock: MemberRecord[] = [
   {
