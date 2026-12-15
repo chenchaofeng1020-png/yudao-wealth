@@ -865,21 +865,17 @@
                   暂无回放视频
                 </div>
                 <div class="replay-empty-sub">
-                  {{ activeDetailMeeting.autoSaveRecord === false ? '本场未开启自动保存录播，可手动上传 MP4' : '下播后自动保存云端录播，也可手动上传 MP4' }}
+                  {{ activeDetailMeeting.autoSaveRecord === false ? '本场未开启自动保存云端录播' : '下播后由腾讯云自动录制并同步至云点播' }}
                 </div>
               </div>
 
-              <div class="replay-source-ops">
+              <div v-if="activeDetailMeeting.autoSaveRecord !== false" class="replay-source-ops">
                 <button
                   class="dt-btn dt-btn-sm"
-                  @click="actions.fixReplayRecordSource(activeDetailMeeting.id, { mode: 'sync' })"
+                  @click="actions.fixReplayRecordSource(activeDetailMeeting.id)"
                 >
                   刷新片源
                 </button>
-                <label class="dt-btn dt-btn-sm" style="cursor: pointer;">
-                  {{ activeDetailMeeting.recordStatus === 'ready' ? '上传 MP4 替换' : '上传 MP4' }}
-                  <input type="file" accept="video/mp4" style="display: none;" @change="handleReplayMp4Upload" />
-                </label>
               </div>
             </div>
 
@@ -1330,23 +1326,23 @@
           </div>
         </div>
 
-        <!-- 右侧粘性固定：C 端直播详情实时预览（对齐手机端待开播态） -->
+        <!-- 右侧粘性固定：C 端直播详情实时预览（对齐星球移动端待开播态） -->
         <aside class="create-preview-col">
           <div class="phone-preview-shell is-live-preview">
-            <!-- 16:9 预告舞台：封面 + 悬浮返回/分享 + 开播倒计时 -->
+            <!-- 1. 顶部固定 16:9 预告舞台：封面 + 悬浮返回/分享 + 开播倒计时 -->
             <div class="pv-stage">
               <img :src="createForm.cover || DEFAULT_LIVE_COVER" class="pv-stage-img" alt="预览画面" />
               <div class="pv-stage-scrim"></div>
 
               <div class="pv-stage-top">
                 <span class="pv-circle-btn">
-                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
                     <polyline points="15 18 9 12 15 6" />
                   </svg>
                 </span>
                 <span class="pv-stage-gap"></span>
                 <span class="pv-circle-btn">
-                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
                     <circle cx="18" cy="5" r="3" />
                     <circle cx="6" cy="12" r="3" />
                     <circle cx="18" cy="19" r="3" />
@@ -1371,66 +1367,44 @@
               </div>
             </div>
 
-            <!-- 讲师与标题信息条 -->
-            <div class="pv-meta">
-              <div class="pv-meta-top">
-                <div class="pv-host">
-                  <img
-                    v-if="getMemberAvatar(createForm.creator)"
-                    :src="getMemberAvatar(createForm.creator)"
-                    class="pv-host-av"
-                    alt="主讲"
-                  />
-                  <span v-else class="pv-host-av is-fb">{{ (createForm.creator || '主').slice(0, 1) }}</span>
-                  <div class="pv-host-texts">
-                    <span class="pv-host-name">{{ createForm.creator || '未选择主讲人' }}</span>
-                    <span class="pv-host-title">{{ previewCreatorTitle }}</span>
-                  </div>
-                </div>
-                <span class="pv-cat-chip">{{ createForm.category || '未选分类' }}</span>
-              </div>
-              <div class="pv-headline">{{ createForm.title || '请输入直播标题' }}</div>
-            </div>
-
-            <!-- Tabs：直播预告 / 更多排期 -->
-            <div class="pv-tabs">
-              <button
-                v-for="tab in PREVIEW_TABS"
-                :key="tab.key"
-                type="button"
-                :class="['pv-tab', { active: previewTab === tab.key }]"
-                @click="previewTab = tab.key"
-              >
-                {{ tab.label }}
-                <span class="pv-tab-indicator"></span>
-              </button>
-            </div>
-
-            <div class="pv-body">
-              <div v-if="previewTab === 'intro'" class="pv-card">
-                <div class="pv-section-heading">内容看点</div>
-                <p v-for="(line, lIdx) in summaryPreviewLines" :key="lIdx" class="pv-intro-line">{{ line }}</p>
-              </div>
-
-              <div v-else class="pv-card">
-                <div class="pv-section-heading">其他待播场次</div>
-                <div v-if="previewUpcomingSessions.length" class="pv-more-list">
-                  <div v-for="s in previewUpcomingSessions" :key="s.id" class="pv-more-row">
-                    <img :src="s.cover || DEFAULT_LIVE_COVER" class="pv-more-thumb" alt="场次封面" />
-                    <div class="pv-more-info">
-                      <span class="pv-more-title">{{ s.title }}</span>
-                      <span class="pv-more-sub num-tabular">{{ s.creator }} · {{ s.scheduledStartTime }}</span>
+            <!-- 2. 下方独立滚动内容区（与星球移动端待开播态一致：无 Tab 栏，8px 浅灰分隔 + 直播简介富文本） -->
+            <div class="pv-scroll-area">
+              <!-- 讲师与标题紧凑信息条 -->
+              <div class="pv-meta">
+                <div class="pv-meta-top">
+                  <div class="pv-host">
+                    <img
+                      v-if="getMemberAvatar(createForm.creator)"
+                      :src="getMemberAvatar(createForm.creator)"
+                      class="pv-host-av"
+                      alt="主讲"
+                    />
+                    <span v-else class="pv-host-av is-fb">{{ (createForm.creator || '主').slice(0, 1) }}</span>
+                    <div class="pv-host-texts">
+                      <span class="pv-host-name">{{ createForm.creator || '未选择主讲人' }}</span>
+                      <span class="pv-host-title">{{ previewCreatorTitle }}</span>
                     </div>
                   </div>
+                  <span class="pv-cat-chip">{{ createForm.category || '未选分类' }}</span>
                 </div>
-                <div v-else class="pv-empty">暂无其他待播场次</div>
+                <div class="pv-headline">{{ createForm.title || '请输入直播标题' }}</div>
+              </div>
+
+              <!-- 统一区块背景间距 -->
+              <div class="pv-section-gap"></div>
+
+              <!-- 直播简介单区块（富文本实时渲染） -->
+              <div class="pv-intro-panel">
+                <div class="pv-intro-title">直播简介</div>
+                <div v-if="renderedSummaryPreviewHtml" class="pv-intro-doc" v-html="renderedSummaryPreviewHtml"></div>
+                <div v-else class="pv-intro-empty">主讲人暂未填写本场直播简介</div>
               </div>
             </div>
 
-            <!-- 底部常驻操作栏（待开播态） -->
+            <!-- 3. 底部常驻拇指操作栏（待开播态：分享 + 预约开播提醒） -->
             <div class="pv-bottom-bar">
               <span class="pv-bar-share">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#334155" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#334155" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                   <circle cx="18" cy="5" r="3" />
                   <circle cx="6" cy="12" r="3" />
                   <circle cx="18" cy="19" r="3" />
@@ -2165,20 +2139,6 @@ const replayEditForm = ref({
   originPrice: undefined as number | undefined
 });
 
-const handleReplayMp4Upload = (e: Event) => {
-  const input = e.target as HTMLInputElement;
-  const file = input.files?.[0];
-  input.value = '';
-  if (!file || !activeDetailMeeting.value) return;
-  const mb = Math.max(12, Math.round(file.size / (1024 * 1024)));
-  const sizeLabel = mb >= 1024 ? `${(mb / 1024).toFixed(2)} GB` : `${mb} MB`;
-  actions.fixReplayRecordSource(activeDetailMeeting.value.id, {
-    mode: 'upload',
-    size: sizeLabel,
-    duration: activeDetailMeeting.value.recordDuration || '1小时32分钟'
-  });
-};
-
 const saveReplayConfig = () => {
   if (!activeDetailMeeting.value) return;
   actions.updateMeetingReplayConfig(activeDetailMeeting.value.id, {
@@ -2872,11 +2832,6 @@ const DEFAULT_LIVE_COVER = 'https://images.unsplash.com/photo-1590283603385-17ff
 
 // 新建/编辑直播二级页面
 const formView = ref(false);
-const previewTab = ref<'intro' | 'schedule'>('intro');
-const PREVIEW_TABS: { key: 'intro' | 'schedule'; label: string }[] = [
-  { key: 'intro', label: '直播预告' },
-  { key: 'schedule', label: '更多排期' }
-];
 
 const quickFillSchedule = (preset: 'tonight' | 'tomorrow' | 'weekend') => {
   const d = new Date();
@@ -2893,15 +2848,18 @@ const quickFillSchedule = (preset: 'tonight' | 'tomorrow' | 'weekend') => {
   createForm.value.scheduledTime = `${yyyy}-${mm}-${dd} ${hhmm}`;
 };
 
-const summaryPreviewLines = computed(() => {
-  const raw = (createForm.value.summary || '')
-    .replace(/<br\s*\/?>/gi, '\n')
-    .replace(/<\/(p|div|h2|h3|li|blockquote)>/gi, '\n')
+const renderedSummaryPreviewHtml = computed(() => {
+  const raw = (createForm.value.summary || '').trim();
+  if (!raw || raw === '——') return '';
+  const hasImg = /<img\b/i.test(raw);
+  const plainText = raw
     .replace(/<[^>]+>/g, '')
-    .replace(/&nbsp;/g, ' ')
+    .replace(/&nbsp;/gi, ' ')
     .trim();
-  const lines = raw.split(/\n+/).map(s => s.trim()).filter(Boolean);
-  return lines.length ? lines : ['填写直播简介后，此处实时呈现给星友的预告详情。'];
+  if (!plainText && !hasImg) return '';
+  return markdownToRichHtml(raw)
+    .replace(/<script[\s\S]*?>[\s\S]*?<\/script>/gi, '')
+    .replace(/\son\w+="[^"]*"/gi, '');
 });
 
 const closeFormPage = () => {
@@ -2968,12 +2926,6 @@ const previewCreatorTitle = computed(() =>
 
 const previewReservedCount = computed(() =>
   appState.tencentMeetings.find(m => m.id === editTargetId.value)?.reservedCount || 0
-);
-
-const previewUpcomingSessions = computed(() =>
-  appState.tencentMeetings
-    .filter(m => m.status === 'upcoming' && m.id !== editTargetId.value)
-    .slice(0, 3)
 );
 
 const setDetailAccessScope = (scope: LiveAccessScope) => {
@@ -6202,7 +6154,7 @@ const saveLiveSettings = () => {
   }
 }
 
-/* ==================== 升级模块：汇总看板 / 竖屏角标 / 中控台 / 回放补录 ==================== */
+/* ==================== 升级模块：汇总看板 / 竖屏角标 / 中控台 / 回放设置 ==================== */
 .btn-sync-wemeet.is-ghost.is-active-pill {
   background: #eff6ff;
   border-color: #2563eb;
@@ -7598,7 +7550,7 @@ const saveLiveSettings = () => {
   color: #94a3b8;
 }
 
-/* ===== C 端直播详情预览（对齐手机端待开播态） ===== */
+/* ===== C 端直播详情预览（对齐星球移动端待开播态） ===== */
 .phone-preview-shell.is-live-preview {
   height: 680px;
   min-height: 680px;
@@ -7635,11 +7587,11 @@ const saveLiveSettings = () => {
   left: 0;
   right: 0;
   z-index: 8;
-  height: 42px;
-  padding: 0 10px;
+  height: 46px;
+  padding: 0 12px;
   display: flex;
   align-items: center;
-  gap: 7px;
+  gap: 8px;
 }
 
 .pv-stage-gap {
@@ -7647,8 +7599,8 @@ const saveLiveSettings = () => {
 }
 
 .pv-circle-btn {
-  width: 30px;
-  height: 30px;
+  width: 32px;
+  height: 32px;
   border-radius: 50%;
   background: rgba(7, 21, 43, 0.46);
   backdrop-filter: blur(8px);
@@ -7666,12 +7618,12 @@ const saveLiveSettings = () => {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 7px;
-  padding-top: 16px;
+  gap: 8px;
+  padding-top: 18px;
 }
 
 .pv-cd-kicker {
-  font-size: 10.5px;
+  font-size: 11px;
   font-weight: 600;
   color: rgba(255, 255, 255, 0.76);
   letter-spacing: 0.6px;
@@ -7680,7 +7632,7 @@ const saveLiveSettings = () => {
 .pv-cd-row {
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: 5px;
 }
 
 .pv-cd-box {
@@ -7688,66 +7640,81 @@ const saveLiveSettings = () => {
   align-items: baseline;
   gap: 2px;
   padding: 4px 7px;
-  border-radius: 7px;
+  border-radius: 8px;
   background: rgba(255, 255, 255, 0.14);
   border: 0.5px solid rgba(255, 255, 255, 0.22);
+  backdrop-filter: blur(8px);
 }
 
 .pv-cd-box b {
-  font-size: 15px;
+  font-size: 16px;
   font-weight: 800;
   color: #ffffff;
 }
 
 .pv-cd-box i {
-  font-size: 9px;
+  font-size: 9.5px;
   font-style: normal;
   color: rgba(255, 255, 255, 0.75);
 }
 
 .pv-cd-sep {
-  font-size: 12.5px;
+  font-size: 13px;
   font-weight: 700;
   color: rgba(255, 255, 255, 0.55);
 }
 
 .pv-cd-sub {
-  font-size: 10.5px;
+  font-size: 11px;
   color: rgba(255, 255, 255, 0.84);
 }
 
-.pv-meta {
-  padding: 10px 14px;
+.pv-scroll-area {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
   background: #ffffff;
-  border-bottom: 1px solid rgba(15, 23, 42, 0.06);
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+  display: flex;
+  flex-direction: column;
+}
+
+.pv-scroll-area::-webkit-scrollbar {
+  display: none;
+}
+
+.pv-meta {
   flex-shrink: 0;
+  padding: 12px 16px 14px 16px;
+  background: #ffffff;
 }
 
 .pv-meta-top {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
-  margin-bottom: 7px;
+  gap: 10px;
+  margin-bottom: 8px;
 }
 
 .pv-host {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 9px;
   min-width: 0;
   flex: 1;
 }
 
 .pv-host-av {
-  width: 30px;
-  height: 30px;
+  width: 34px;
+  height: 34px;
   border-radius: 50%;
   object-fit: cover;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 700;
   color: #ffffff;
   flex-shrink: 0;
@@ -7765,13 +7732,13 @@ const saveLiveSettings = () => {
 }
 
 .pv-host-name {
-  font-size: 12.5px;
+  font-size: 13.5px;
   font-weight: 700;
   color: #0f172a;
 }
 
 .pv-host-title {
-  font-size: 10px;
+  font-size: 11px;
   color: #64748b;
   white-space: nowrap;
   overflow: hidden;
@@ -7779,195 +7746,165 @@ const saveLiveSettings = () => {
 }
 
 .pv-cat-chip {
-  padding: 4px 8px;
+  padding: 4px 9px;
   border-radius: 99px;
   background: #f4f6f5;
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 600;
   color: #475569;
   flex-shrink: 0;
 }
 
 .pv-headline {
-  font-size: 14px;
+  font-size: 16px;
   font-weight: 800;
   color: #0f172a;
-  line-height: 1.4;
+  line-height: 1.38;
   letter-spacing: -0.2px;
 }
 
-.pv-tabs {
-  display: flex;
-  align-items: center;
-  gap: 22px;
-  height: 38px;
-  padding: 0 14px;
-  background: #ffffff;
-  border-bottom: 1px solid rgba(15, 23, 42, 0.06);
+.pv-section-gap {
+  height: 8px;
+  background: #f5f6f8;
   flex-shrink: 0;
 }
 
-.pv-tab {
-  position: relative;
-  height: 100%;
-  padding: 0;
-  border: none;
-  background: none;
-  font-size: 12.5px;
-  font-weight: 500;
-  color: #64748b;
-  cursor: pointer;
-}
-
-.pv-tab.active {
-  color: #0f172a;
-  font-weight: 700;
-}
-
-.pv-tab-indicator {
-  position: absolute;
-  left: 50%;
-  bottom: 0;
-  width: 16px;
-  height: 2.5px;
-  border-radius: 99px;
-  background: transparent;
-  transform: translateX(-50%) scaleX(0.4);
-  transition: all 0.2s ease;
-}
-
-.pv-tab.active .pv-tab-indicator {
-  background: #10b981;
-  transform: translateX(-50%) scaleX(1);
-}
-
-.pv-body {
+.pv-intro-panel {
   flex: 1;
-  min-height: 0;
-  padding: 14px;
-  background: #ffffff;
-  overflow-y: auto;
-  scrollbar-width: none;
-  -ms-overflow-style: none;
+  padding: 16px 16px 24px;
   display: flex;
   flex-direction: column;
-  gap: 12px;
-}
-
-.pv-body::-webkit-scrollbar {
-  display: none;
-}
-
-.pv-card {
+  gap: 14px;
   background: #ffffff;
-  border-radius: 12px;
-  padding: 12px;
 }
 
-.pv-section-heading {
-  font-size: 12.5px;
+.pv-intro-title {
+  font-size: 15.5px;
   font-weight: 700;
   color: #0f172a;
-  margin-bottom: 8px;
+  line-height: 1.35;
 }
 
-.pv-intro-line {
-  margin: 0 0 5px;
-  font-size: 11.5px;
-  line-height: 1.6;
+.pv-intro-empty {
+  padding: 28px 0;
+  text-align: center;
+  font-size: 12.5px;
+  color: #94a3b8;
+}
+
+.pv-intro-doc {
+  font-size: 13px;
+  color: #1e293b;
+  line-height: 1.75;
+  word-break: break-word;
+}
+
+.pv-intro-doc :deep(p) {
+  margin: 0 0 10px;
   color: #334155;
 }
 
-.pv-intro-line:last-child {
+.pv-intro-doc :deep(p:last-child) {
   margin-bottom: 0;
 }
 
-.pv-more-list {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
+.pv-intro-doc :deep(ol),
+.pv-intro-doc :deep(ul) {
+  margin: 0 0 12px;
+  padding-left: 18px;
 }
 
-.pv-more-row {
-  display: flex;
-  align-items: center;
-  gap: 9px;
+.pv-intro-doc :deep(li) {
+  margin-bottom: 8px;
+  color: #334155;
 }
 
-.pv-more-thumb {
-  width: 84px;
-  height: 50px;
-  border-radius: 7px;
-  object-fit: cover;
-  flex-shrink: 0;
-  background: #07152b;
-}
-
-.pv-more-info {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-}
-
-.pv-more-title {
-  font-size: 11.5px;
-  font-weight: 600;
+.pv-intro-doc :deep(strong) {
   color: #0f172a;
-  line-height: 1.35;
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
+  font-weight: 600;
 }
 
-.pv-more-sub {
-  font-size: 10px;
-  color: #64748b;
+.pv-intro-doc :deep(img) {
+  max-width: 100%;
+  height: auto;
+  border-radius: 8px;
+  margin: 8px 0;
+  display: block;
 }
 
-.pv-empty {
-  padding: 12px 0;
-  text-align: center;
-  font-size: 11.5px;
-  color: #94a3b8;
+.pv-intro-doc :deep(h1),
+.pv-intro-doc :deep(h2),
+.pv-intro-doc :deep(h3),
+.pv-intro-doc :deep(h4) {
+  font-size: 14px;
+  font-weight: 700;
+  color: #0f172a;
+  margin: 14px 0 8px;
+}
+
+.pv-intro-doc :deep(h2:first-child),
+.pv-intro-doc :deep(h3:first-child) {
+  margin-top: 2px;
+}
+
+.pv-intro-doc :deep(blockquote) {
+  margin: 12px 0;
+  padding: 9px 12px;
+  border-left: 3px solid #10b981;
+  background: #f0fdf4;
+  color: #065f46;
+  font-size: 12.5px;
+  line-height: 1.65;
+  border-radius: 0 6px 6px 0;
+}
+
+.pv-intro-doc :deep(code) {
+  background: #f1f5f9;
+  padding: 1px 5px;
+  border-radius: 4px;
+  font-size: 12px;
+}
+
+.pv-intro-doc :deep(a) {
+  color: rgb(2, 132, 199);
 }
 
 .pv-bottom-bar {
   flex-shrink: 0;
   display: flex;
   align-items: center;
-  gap: 9px;
-  padding: 8px 12px;
+  gap: 10px;
+  padding: 9px 14px;
   background: rgba(255, 255, 255, 0.96);
-  border-top: 1px solid rgba(15, 23, 42, 0.08);
+  backdrop-filter: blur(18px);
+  border-top: 0.5px solid rgba(15, 23, 42, 0.08);
 }
 
 .pv-bar-share {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 1px;
-  min-width: 38px;
+  gap: 2px;
+  min-width: 44px;
   flex-shrink: 0;
 }
 
 .pv-bar-share span {
-  font-size: 9.5px;
+  font-size: 10.5px;
+  font-weight: 500;
   color: #64748b;
 }
 
 .pv-bar-cta {
   flex: 1;
-  height: 38px;
+  height: 42px;
   border-radius: 99px;
   background: linear-gradient(135deg, #10b981 0%, #059669 100%);
   box-shadow: 0 4px 14px -3px rgba(16, 185, 129, 0.4);
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 12.5px;
+  font-size: 14px;
   font-weight: 700;
   color: #ffffff;
 }
@@ -7975,7 +7912,7 @@ const saveLiveSettings = () => {
 .pv-bar-cta.is-off {
   background: #f1f5f9;
   box-shadow: none;
-  color: #94a3b8;
+  color: #64748b;
 }
 
 @media (max-width: 1200px) {

@@ -776,17 +776,15 @@ export const actions = {
     actions.showToast(meeting.pushDisabled ? '已禁用本场推流，推流端已断开（状态→信号中断）' : '已恢复本场推流，状态→直播中');
   },
 
-  // 重新查询云端录制 或 手动上传 MP4 替换成片（保留原订单与首次上架免费期）
-  fixReplayRecordSource(meetingId: string, payload?: { duration?: string; size?: string; mode?: 'sync' | 'upload' }) {
+  // 重新查询并同步腾讯云点播最新录制文件
+  fixReplayRecordSource(meetingId: string) {
     const meeting = appState.tencentMeetings.find(m => m.id === meetingId);
     if (!meeting) return;
     meeting.recordStatus = 'ready';
-    meeting.recordDuration = payload?.duration || meeting.recordDuration || '1小时28分钟';
-    meeting.recordSize = payload?.size || meeting.recordSize || '1.16 GB';
-    meeting.recordUrl = `https://cdn.wealth-circle.com/live/rec_${meeting.meetingCode || meeting.id}_v2.mp4`;
-    actions.showToast(payload?.mode === 'upload'
-      ? 'MP4 视频已上传转码并关联回放，原订单与限免期保持不变'
-      : '已从云点播同步最新录制文件，可前往上架定价');
+    meeting.recordDuration = meeting.recordDuration || '1小时28分钟';
+    meeting.recordSize = meeting.recordSize || '1.16 GB';
+    meeting.recordUrl = meeting.recordUrl || `https://cdn.wealth-circle.com/live/rec_${meeting.meetingCode || meeting.id}.mp4`;
+    actions.showToast('已从云点播同步最新录制文件，可前往上架定价');
   },
 
   // 直播中控台：发布置顶公告

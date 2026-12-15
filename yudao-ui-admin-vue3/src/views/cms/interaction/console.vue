@@ -143,6 +143,11 @@
       <!-- ==================== 中栏：画面监看 + 工具条 + 观看数据 ==================== -->
       <main class="console-col stage-ops-col">
         <section class="monitor-card">
+          <div class="monitor-ambient" aria-hidden="true">
+            <img :src="meeting.cover || DEFAULT_COVER" class="monitor-ambient-img" alt="" />
+            <div class="monitor-ambient-veil"></div>
+          </div>
+
           <div class="monitor-stage">
             <img :src="meeting.cover || DEFAULT_COVER" class="monitor-img" alt="实时监看画面" />
             <div class="monitor-scrim"></div>
@@ -838,7 +843,6 @@ const goBack = () => {
   height: 50px;
   padding: 0 16px;
   background: var(--cn-surface);
-  border-bottom: 1px solid var(--cn-border);
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -969,7 +973,7 @@ const goBack = () => {
 .audience-col,
 .chat-col {
   background: var(--cn-surface);
-  border: 1px solid var(--cn-border);
+  border: none;
   border-radius: 10px;
   overflow: hidden;
 }
@@ -1253,8 +1257,9 @@ const goBack = () => {
 }
 
 .monitor-card {
-  background: var(--cn-surface);
-  border: 1px solid var(--cn-border);
+  position: relative;
+  background: linear-gradient(135deg, #0b1120 0%, #111827 52%, #0f172a 100%);
+  border: none;
   border-radius: 10px;
   padding: 0;
   overflow: hidden;
@@ -1264,28 +1269,56 @@ const goBack = () => {
   flex-shrink: 0;
 }
 
+.monitor-ambient {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.monitor-ambient-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  filter: blur(28px) saturate(1.15);
+  transform: scale(1.22);
+  opacity: 0.42;
+}
+
+.monitor-ambient-veil {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(ellipse at center, rgba(15, 23, 42, 0.14) 0%, rgba(11, 17, 32, 0.68) 100%),
+    linear-gradient(90deg, rgba(11, 17, 32, 0.84) 0%, rgba(11, 17, 32, 0.24) 24%, rgba(11, 17, 32, 0.24) 76%, rgba(11, 17, 32, 0.84) 100%);
+}
+
 .monitor-stage {
   position: relative;
+  z-index: 1;
   height: clamp(210px, 32vh, 286px);
   width: auto;
   max-width: 100%;
   aspect-ratio: 16 / 9;
   margin: 0 auto;
   overflow: hidden;
-  background: #111827;
+  background: #0f172a;
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.06), 0 10px 32px rgba(0, 0, 0, 0.42);
 }
 
 .monitor-img {
   width: 100%;
   height: 100%;
   object-fit: cover;
-  opacity: 0.9;
+  opacity: 0.92;
+  display: block;
 }
 
 .monitor-scrim {
   position: absolute;
   inset: 0;
-  background: linear-gradient(180deg, rgba(17, 24, 39, 0.42) 0%, transparent 40%, rgba(17, 24, 39, 0.65) 100%);
+  background: linear-gradient(180deg, rgba(11, 17, 32, 0.44) 0%, transparent 38%, rgba(11, 17, 32, 0.72) 100%);
 }
 
 .monitor-tl {
@@ -1299,13 +1332,16 @@ const goBack = () => {
 .mon-badge {
   font-size: 11px;
   font-weight: 500;
-  padding: 2px 8px;
-  border-radius: 4px;
-  background: rgba(17, 24, 39, 0.68);
+  padding: 3px 9px;
+  border-radius: 6px;
+  background: rgba(15, 23, 42, 0.62);
+  backdrop-filter: blur(8px);
+  border: 1px solid rgba(255, 255, 255, 0.1);
   color: #f9fafb;
 }
 .mon-badge.is-alert {
-  background: #b91c1c;
+  background: rgba(185, 28, 28, 0.9);
+  border-color: rgba(254, 202, 202, 0.25);
 }
 
 .monitor-tr {
@@ -1320,9 +1356,11 @@ const goBack = () => {
   gap: 5px;
   font-size: 11px;
   font-weight: 500;
-  padding: 2px 8px;
-  border-radius: 4px;
-  background: rgba(17, 24, 39, 0.68);
+  padding: 3px 9px;
+  border-radius: 6px;
+  background: rgba(15, 23, 42, 0.62);
+  backdrop-filter: blur(8px);
+  border: 1px solid rgba(255, 255, 255, 0.1);
   color: #f9fafb;
 }
 
@@ -1355,7 +1393,7 @@ const goBack = () => {
   flex: 1;
   min-height: 0;
   background: var(--cn-surface);
-  border: 1px solid var(--cn-border);
+  border: none;
   border-radius: 10px;
   display: flex;
   flex-direction: column;
@@ -1431,8 +1469,8 @@ const goBack = () => {
   min-width: 0;
 }
 .kpi-cell.is-hero {
-  background: #f8fafc;
-  border: 1px solid var(--cn-border);
+  background: #eef2f6;
+  border: none;
 }
 
 .kpi-lbl {
@@ -1469,9 +1507,9 @@ const goBack = () => {
   flex-direction: column;
   min-width: 0;
   padding: 12px 14px 10px;
-  border: 1px solid var(--cn-border);
+  border: none;
   border-radius: 8px;
-  background: var(--cn-surface);
+  background: #f8f9fb;
 }
 
 .trend-head {
