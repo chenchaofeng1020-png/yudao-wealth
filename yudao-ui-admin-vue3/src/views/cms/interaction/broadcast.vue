@@ -53,11 +53,8 @@
               <span class="obs-pop-label">推流密钥</span>
               <div class="obs-pop-copy">
                 <code>{{ meeting.streamCode }}?txSecret={{ meeting.pushKey || 'a9c4f21e' }}</code>
-                <button @click="copyText(meeting.pushUrl || '')">复制</button>
+                <button @click="copyText(`${meeting.streamCode}?txSecret=${meeting.pushKey || 'a9c4f21e'}`)">复制</button>
               </div>
-            </div>
-            <div class="obs-pop-actions">
-              <button class="obs-tpl-btn" @click="downloadObsPreset">下载 16:9 场景预设</button>
             </div>
           </div>
         </div>
@@ -698,26 +695,6 @@ const goBack = () => {
 const copyText = (text: string) => {
   if (navigator.clipboard) navigator.clipboard.writeText(text);
   actions.showToast('已复制到剪贴板');
-};
-
-const downloadObsPreset = () => {
-  const m = meeting.value;
-  const preset = {
-    sceneName: '财富星球_横屏16比9_PPT与右下角人像',
-    resolution: quality.value === '1080P' ? '1920x1080' : '1280x720',
-    fps: 30,
-    audio: 'AAC 48kHz 128kbps',
-    pushServer: 'rtmp://push.wealthplanet.cn/live/',
-    streamKey: m.streamCode
-  };
-  const blob = new Blob([JSON.stringify(preset, null, 2)], { type: 'application/json' });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = 'obs-landscape-16x9.json';
-  a.click();
-  URL.revokeObjectURL(url);
-  actions.showToast('已下载 16:9 OBS 场景预设');
 };
 </script>
 

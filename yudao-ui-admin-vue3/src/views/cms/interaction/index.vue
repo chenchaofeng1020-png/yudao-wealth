@@ -578,20 +578,7 @@
                 <span class="stream-key">推流密钥</span>
                 <span class="stream-val">{{ pushKeyRevealed ? (activeDetailMeeting.pushKey || '—') : '••••••••••••••••' }}</span>
                 <button class="dt-btn dt-btn-sm" @click="pushKeyRevealed = !pushKeyRevealed">{{ pushKeyRevealed ? '隐藏' : '显示' }}</button>
-                <button class="dt-btn dt-btn-sm" @click="resetPushKey">重置</button>
-              </div>
-              <div class="stream-row">
-                <span class="stream-key">场景模板</span>
-                <span class="stream-note">1280×720 横屏 PPT 与画中画预设</span>
-                <button class="dt-btn dt-btn-sm" @click="downloadObsPreset(activeDetailMeeting)">下载 JSON</button>
-              </div>
-            </div>
-
-            <div class="callback-timeline" v-if="(activeDetailMeeting.callbackEvents || []).length" style="margin-top: 12px;">
-              <div v-for="(ev, idx) in activeDetailMeeting.callbackEvents" :key="idx" class="timeline-row">
-                <span class="timeline-time">{{ ev.time }}</span>
-                <span class="timeline-tag">[{{ ev.tag }}]</span>
-                <span class="timeline-text">{{ ev.text }}</span>
+                <button class="dt-btn dt-btn-sm" @click="copyText(activeDetailMeeting.pushKey || '')">复制</button>
               </div>
             </div>
           </div>
@@ -2283,26 +2270,6 @@ const saveReplayConfig = () => {
   });
 };
 
-const downloadObsPreset = (m: TencentMeetingRecord) => {
-  const preset = {
-    sceneName: '财富星球_横屏16比9_PPT与右下角人像',
-    resolution: '1280x720',
-    fps: 25,
-    videoBitrateKbps: 1500,
-    audio: 'AAC 48kHz 128kbps',
-    pushServer: 'rtmp://push.wealthplanet.cn/live/',
-    streamKey: (m.pushUrl || '').split('/live/')[1] || m.streamCode
-  };
-  const blob = new Blob([JSON.stringify(preset, null, 2)], { type: 'application/json' });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = 'obs-landscape-16x9.json';
-  a.click();
-  URL.revokeObjectURL(url);
-  actions.showToast('已下载 16:9 OBS 场景模板');
-};
-
 // Markdown 预览渲染（对齐 PC Web / 移动 H5 renderMarkdown）
 const escapeMdHtml = (s: string) =>
   String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
@@ -2920,21 +2887,6 @@ const getPushStatus = (m: TencentMeetingRecord) => {
   if (m.status === 'finished') return { key: 'finished', dot: 'dot-finished', label: '已结束' };
   if (m.status === 'cancelled') return { key: 'cancelled', dot: 'dot-cancelled', label: '已取消' };
   return { key: 'idle', dot: 'dot-upcoming', label: '未推流' };
-};
-
-// 生成 16 位十六进制 mock 推流密钥（重置按钮使用）
-const genPushKey = () =>
-  Array.from({ length: 16 }, () => '0123456789abcdef'[Math.floor(Math.random() * 16)]).join('');
-
-const resetPushKey = () => {
-  const m = activeDetailMeeting.value;
-  if (!m) return;
-  if (!confirm('确认重置推流密钥吗？\n重置后原密钥立即失效，需同步更新推流软件（OBS 等）的配置。')) {
-    return;
-  }
-  m.pushKey = genPushKey();
-  pushKeyRevealed.value = true;
-  actions.showToast(`已重置推流密钥：${m.pushKey}，请同步更新推流软件配置`);
 };
 
 // 播放地址预览：打开预览回放弹窗（假播放器画面）

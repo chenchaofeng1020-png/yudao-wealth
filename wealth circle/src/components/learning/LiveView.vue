@@ -340,23 +340,7 @@
                 <button v-if="activeUpcoming.status === 'live'" class="btn-solid-green" @click="handleJoinLive(activeUpcoming)">
                   进入直播间
                 </button>
-                <template v-else>
-                  <button
-                    class="btn-reminder"
-                    :class="{ 'is-reminded': isReminded(activeUpcoming.id) }"
-                    @click="toggleScheduleReminder(activeUpcoming)"
-                  >
-                    <svg v-if="isReminded(activeUpcoming.id)" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-                      <polyline points="20 6 9 17 4 12"></polyline>
-                    </svg>
-                    <svg v-else width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                      <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path>
-                      <path d="M13.73 21a2 2 0 0 1-3.46 0"></path>
-                    </svg>
-                    <span>{{ isReminded(activeUpcoming.id) ? '已预约开播提醒' : '开播提醒' }}</span>
-                  </button>
-                  <span class="upcoming-wait-hint">开播后可进入直播间参会</span>
-                </template>
+                <span v-else class="upcoming-wait-hint">开播后可进入直播间参会</span>
               </div>
             </div>
           </div>
@@ -763,10 +747,22 @@
 
     <!-- ==================== 视图 B：直播与回放主画廊 ==================== -->
     <div v-else class="live-list-view">
-      <!-- 顶部栏：做减法，仅保留标题、权益副标与排期状态预览 -->
+      <!-- 顶部栏 -->
       <header class="live-top-bar">
         <div class="top-bar-left">
           <h1 class="live-page-title">直播</h1>
+        </div>
+
+        <div class="stage-preview-switcher" role="group" aria-label="首屏形态切换">
+          <button
+            v-for="mode in stagePreviewOptions"
+            :key="mode.value"
+            type="button"
+            :class="['stage-preview-btn', { active: stagePreviewMode === mode.value }]"
+            @click="setStagePreviewMode(mode.value)"
+          >
+            {{ mode.label }}
+          </button>
         </div>
       </header>
 
@@ -778,10 +774,12 @@
             v-if="spotlightMode === 'dual_stage' && primaryStageItem"
             class="spotlight-grid-layout"
           >
-            <!-- 左主舞台（跨2列：内嵌左侧 16:9 实时监视器画框 + 右侧宽敞路演参会席） -->
+            <!-- 左主舞台（跨2列：内嵌左侧 16:9 实时监视器画框 + 右侧宽敞路演参会席；多场直播并发时自动轮播） -->
             <div
               class="stage-main-card"
               :class="{ 'is-live-card': primaryStageItem.status === 'live' }"
+              @mouseenter="isLiveCarouselPaused = true"
+              @mouseleave="isLiveCarouselPaused = false"
             >
               <!-- 左侧：16:9 演播室实时画面监视器窗口 -->
               <div
@@ -823,14 +821,49 @@
                 </div>
               </div>
 
-              <!-- 右侧：闭门路演议题与腾讯会议参会凭证区（疏朗留白，单行主讲人） -->
+              <!-- 右侧：路演议题与参会席（多场直播并发时顶部显示轮播切换） -->
               <div class="stage-console-info">
                 <div class="console-info-top">
-                  <!-- 顶部：直播分类标签 + 腾讯会议参会号凭证 -->
+                  <!-- 顶部：直播分类标签 + 多场直播轮播控制 -->
                   <div class="console-ticket-bar num-tabular">
                     <span class="console-topic-tag">
                       {{ primaryStageItem.columnTag || '实时闭门路演' }}
                     </span>
+
+                    <div v-if="isLiveCarousel" class="stage-carousel-ctrl" @click.stop>
+                      <div class="stage-carousel-dots" role="tablist" aria-label="切换直播场次">
+                        <button
+                          v-for="(liveItem, idx) in heroLiveItems"
+                          :key="liveItem.id"
+                          type="button"
+                          role="tab"
+                          :aria-selected="liveCarouselIndex === idx"
+                          :aria-label="`切换到第 ${idx + 1} 场直播`"
+                          :class="['stage-carousel-dot', { active: liveCarouselIndex === idx }]"
+                          @click="selectLiveCarousel(idx)"
+                        ></button>
+                      </div>
+                      <button
+                        type="button"
+                        class="stage-carousel-arrow"
+                        aria-label="上一场直播"
+                        @click="stepLiveCarousel(-1)"
+                      >
+                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+                          <polyline points="15 18 9 12 15 6"></polyline>
+                        </svg>
+                      </button>
+                      <button
+                        type="button"
+                        class="stage-carousel-arrow"
+                        aria-label="下一场直播"
+                        @click="stepLiveCarousel(1)"
+                      >
+                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+                          <polyline points="9 18 15 12 9 6"></polyline>
+                        </svg>
+                      </button>
+                    </div>
                   </div>
 
                   <!-- 路演主标题与导读 -->
@@ -864,18 +897,14 @@
                   </button>
                   <button
                     v-else-if="primaryStageItem.status === 'upcoming'"
-                    class="btn-stage-cta is-reminder"
-                    :class="{ 'is-reminded': isReminded(primaryStageItem.id) }"
-                    @click="toggleScheduleReminder(primaryStageItem)"
+                    class="btn-stage-cta"
+                    @click="openUpcomingDetail(primaryStageItem)"
                   >
-                    <svg v-if="isReminded(primaryStageItem.id)" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-                      <polyline points="20 6 9 17 4 12"></polyline>
+                    <span>查看预告</span>
+                    <svg class="cta-arrow" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+                      <line x1="5" y1="12" x2="19" y2="12"></line>
+                      <polyline points="12 5 19 12 12 19"></polyline>
                     </svg>
-                    <svg v-else width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                      <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path>
-                      <path d="M13.73 21a2 2 0 0 1-3.46 0"></path>
-                    </svg>
-                    <span>{{ isReminded(primaryStageItem.id) ? '已预约开播提醒' : '开播提醒' }}</span>
                   </button>
                 </div>
               </div>
@@ -935,10 +964,13 @@
             </div>
           </div>
 
-          <!-- 状态 3 & 4：单场预告或无排期空窗期（通栏暗色演播室主控制台） -->
+          <!-- 状态 3 & 4：通栏舞台（无后续排期但有进行中直播/单场预告，或无排期空窗期精选回放） -->
           <div
             v-else-if="spotlightBannerItem"
             class="stage-main-card is-full-span"
+            :class="{ 'is-live-card': spotlightBannerItem.status === 'live' }"
+            @mouseenter="isLiveCarouselPaused = true"
+            @mouseleave="isLiveCarouselPaused = false"
             @click="
               spotlightMode === 'featured_replay'
                 ? selectReplayDetail(spotlightBannerItem)
@@ -957,6 +989,9 @@
                 <span :class="spotlightBannerItem.status === 'live' ? 'hud-live-dot' : 'badge-dot dot-emerald'"></span>
                 <span v-if="spotlightMode === 'featured_replay'">
                   最新上架回放 · 会员限免剩 {{ 7 - (spotlightBannerItem.daysSinceShelf || 1) }} 天
+                </span>
+                <span v-else-if="spotlightBannerItem.status === 'live'">
+                  正在直播 · {{ spotlightBannerItem.participantsCount || 685 }}人在线
                 </span>
                 <span v-else>
                   即将开播 · {{ formatShortDateTime(spotlightBannerItem.scheduledStartTime) }}
@@ -980,6 +1015,41 @@
                   <span class="console-topic-tag">
                     {{ spotlightBannerItem.columnTag || '实时闭门路演' }}
                   </span>
+
+                  <div v-if="spotlightMode === 'single_stage' && isLiveCarousel" class="stage-carousel-ctrl" @click.stop>
+                    <div class="stage-carousel-dots" role="tablist" aria-label="切换直播场次">
+                      <button
+                        v-for="(liveItem, idx) in heroLiveItems"
+                        :key="liveItem.id"
+                        type="button"
+                        role="tab"
+                        :aria-selected="liveCarouselIndex === idx"
+                        :aria-label="`切换到第 ${idx + 1} 场直播`"
+                        :class="['stage-carousel-dot', { active: liveCarouselIndex === idx }]"
+                        @click="selectLiveCarousel(idx)"
+                      ></button>
+                    </div>
+                    <button
+                      type="button"
+                      class="stage-carousel-arrow"
+                      aria-label="上一场直播"
+                      @click="stepLiveCarousel(-1)"
+                    >
+                      <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+                        <polyline points="15 18 9 12 15 6"></polyline>
+                      </svg>
+                    </button>
+                    <button
+                      type="button"
+                      class="stage-carousel-arrow"
+                      aria-label="下一场直播"
+                      @click="stepLiveCarousel(1)"
+                    >
+                      <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+                        <polyline points="9 18 15 12 9 6"></polyline>
+                      </svg>
+                    </button>
+                  </div>
                 </div>
 
                 <h2 class="stage-main-title">{{ cleanTitle(spotlightBannerItem.title) }}</h2>
@@ -990,11 +1060,34 @@
                 <div class="stage-speaker-clean">
                   <img :src="spotlightBannerItem.creatorAvatar" :alt="spotlightBannerItem.creator" class="stage-avatar-sm" />
                   <span class="stage-speaker-name">{{ spotlightBannerItem.creator }}</span>
+                  <span v-if="spotlightBannerItem.creatorTitle" class="stage-speaker-title">{{ spotlightBannerItem.creatorTitle }}</span>
                 </div>
 
                 <button v-if="spotlightMode === 'featured_replay'" class="btn-stage-cta">
                   <span>观看回放</span>
                   <svg class="cta-arrow" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4">
+                    <line x1="5" y1="12" x2="19" y2="12"></line>
+                    <polyline points="12 5 19 12 12 19"></polyline>
+                  </svg>
+                </button>
+                <button
+                  v-else-if="spotlightBannerItem.status === 'live'"
+                  class="btn-stage-cta"
+                  @click.stop="handleJoinLive(spotlightBannerItem)"
+                >
+                  <span>进入直播间</span>
+                  <svg class="cta-arrow" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+                    <line x1="5" y1="12" x2="19" y2="12"></line>
+                    <polyline points="12 5 19 12 12 19"></polyline>
+                  </svg>
+                </button>
+                <button
+                  v-else
+                  class="btn-stage-cta"
+                  @click.stop="openUpcomingDetail(spotlightBannerItem)"
+                >
+                  <span>查看预告</span>
+                  <svg class="cta-arrow" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
                     <line x1="5" y1="12" x2="19" y2="12"></line>
                     <polyline points="12 5 19 12 12 19"></polyline>
                   </svg>
@@ -1073,20 +1166,6 @@
                     </svg>
                   </button>
                 </div>
-              </div>
-
-              <div class="clean-search-wrap">
-                <svg class="search-svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                  <circle cx="11" cy="11" r="8"></circle>
-                  <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
-                </svg>
-                <input
-                  v-model="searchQuery"
-                  type="text"
-                  class="clean-search-input"
-                  placeholder="搜索主题"
-                />
-                <button v-if="searchQuery" type="button" class="btn-clear-q" @click="searchQuery = ''">✕</button>
               </div>
             </div>
           </div>
@@ -1233,20 +1312,11 @@
 
             <div class="payment-Channel-row">
               <button
-                :class="['channel-option', { selected: payMethod === 'wechat' }]"
+                class="channel-option selected"
                 :disabled="isPaying"
-                @click="payMethod = 'wechat'"
               >
                 <span class="channel-dot"></span>
                 <span>微信支付</span>
-              </button>
-              <button
-                :class="['channel-option', { selected: payMethod === 'alipay' }]"
-                :disabled="isPaying"
-                @click="payMethod = 'alipay'"
-              >
-                <span class="channel-dot"></span>
-                <span>支付宝</span>
               </button>
             </div>
           </div>
@@ -1254,7 +1324,7 @@
           <div class="checkout-actions">
             <button class="btn-dialog-cancel" :disabled="isPaying" @click="closePurchaseModal">取消</button>
             <button class="btn-dialog-confirm num-tabular" :disabled="isPaying" @click="confirmPurchaseReplay">
-              {{ isPaying ? `正在通过${payMethod === 'wechat' ? '微信' : '支付宝'}支付…` : `确认支付 ¥${purchasingReplay.replayPrice || 49}` }}
+              {{ isPaying ? '正在通过微信支付…' : `确认支付 ¥${purchasingReplay.replayPrice || 49}` }}
             </button>
           </div>
         </div>
@@ -1290,38 +1360,90 @@ const hasMemberPrivilege = computed(() => {
   );
 });
 
-// 正在直播与预告数据
-const effectiveLiveList = computed(() =>
+// 首屏舞台形态预览切换（方便开发查看 4 种自适应形态）
+type StagePreviewMode = 'dual_stage' | 'full_live' | 'full_upcoming' | 'featured_replay';
+const stagePreviewMode = ref<StagePreviewMode>('dual_stage');
+const stagePreviewOptions: Array<{ value: StagePreviewMode; label: string }> = [
+  { value: 'dual_stage', label: '双栏舞台' },
+  { value: 'full_live', label: '通栏直播' },
+  { value: 'full_upcoming', label: '通栏预告' },
+  { value: 'featured_replay', label: '空窗回放' },
+];
+const setStagePreviewMode = (mode: StagePreviewMode) => {
+  stagePreviewMode.value = mode;
+  liveCarouselIndex.value = 0;
+};
+
+// 正在直播与预告数据（按预览切换模拟对应排期组合）
+const rawLiveList = computed(() =>
   appState.tencentMeetings.filter(m => m.status === 'live')
 );
-const effectiveUpcomingList = computed(() =>
+const rawUpcomingList = computed(() =>
   appState.tencentMeetings.filter(m => m.status === 'upcoming')
 );
 
-// 自适应焦点模式判定
-const spotlightMode = computed<'dual_stage' | 'single_stage' | 'featured_replay'>(() => {
-  const totalSchedule = effectiveLiveList.value.length + effectiveUpcomingList.value.length;
-  if (totalSchedule >= 2) return 'dual_stage';
-  if (totalSchedule === 1) return 'single_stage';
-  return 'featured_replay';
+const effectiveLiveList = computed(() => {
+  if (stagePreviewMode.value === 'full_upcoming' || stagePreviewMode.value === 'featured_replay') {
+    return [];
+  }
+  return rawLiveList.value;
+});
+const effectiveUpcomingList = computed(() => {
+  if (stagePreviewMode.value === 'full_live' || stagePreviewMode.value === 'featured_replay') {
+    return [];
+  }
+  if (stagePreviewMode.value === 'full_upcoming') {
+    return rawUpcomingList.value.slice(0, 1);
+  }
+  return rawUpcomingList.value;
 });
 
-// 左主舞台焦点场次（优先正在直播，否则取最近一场预告）
-const primaryStageItem = computed<TencentMeetingRecord | null>(() => {
+// 主舞台候选场次（多场直播并发时全部参与轮播，无直播时取最近一场预告）
+const heroLiveItems = computed<TencentMeetingRecord[]>(() => {
   if (effectiveLiveList.value.length > 0) {
-    return effectiveLiveList.value[0];
+    return effectiveLiveList.value;
   }
   if (effectiveUpcomingList.value.length > 0) {
-    return effectiveUpcomingList.value[0];
+    return [effectiveUpcomingList.value[0]];
   }
-  return null;
+  return [];
 });
 
-// 右侧排期列表（固定高度内可滚动展示全部后续排期）
+const isLiveCarousel = computed(() => effectiveLiveList.value.length > 1);
+const liveCarouselIndex = ref(0);
+const isLiveCarouselPaused = ref(false);
+let liveCarouselTimer: number | null = null;
+
+const selectLiveCarousel = (idx: number) => {
+  const len = heroLiveItems.value.length;
+  if (len <= 0) return;
+  liveCarouselIndex.value = ((idx % len) + len) % len;
+};
+
+const stepLiveCarousel = (delta: number) => {
+  selectLiveCarousel(liveCarouselIndex.value + delta);
+};
+
+// 左主舞台焦点场次（多场直播并发时按轮播下标切换）
+const primaryStageItem = computed<TencentMeetingRecord | null>(() => {
+  if (heroLiveItems.value.length === 0) return null;
+  const safeIdx = liveCarouselIndex.value % heroLiveItems.value.length;
+  return heroLiveItems.value[safeIdx] || heroLiveItems.value[0];
+});
+
+// 右侧排期列表（固定高度内可滚动展示后续待开播场次）
 const timelineUpcomingItems = computed<TencentMeetingRecord[]>(() => {
-  if (!primaryStageItem.value) return [];
-  const allScheduled = [...effectiveLiveList.value, ...effectiveUpcomingList.value];
-  return allScheduled.filter(item => item.id !== primaryStageItem.value?.id);
+  if (effectiveLiveList.value.length > 0) {
+    return effectiveUpcomingList.value;
+  }
+  return effectiveUpcomingList.value.slice(1);
+});
+
+// 自适应焦点模式判定（有后续待开播排期→双栏；无后续排期但有主舞台→通栏；无排期→精选回放）
+const spotlightMode = computed<'dual_stage' | 'single_stage' | 'featured_replay'>(() => {
+  if (timelineUpcomingItems.value.length > 0) return 'dual_stage';
+  if (heroLiveItems.value.length > 0) return 'single_stage';
+  return 'featured_replay';
 });
 
 // 已上架回放列表（后台下架后 C 端不再展示）
@@ -1344,7 +1466,7 @@ const canWatchReplay = (m: TencentMeetingRecord) => {
   return false;
 };
 
-// 顶部筛选与搜索（一级按内容分类，右侧按权益类型与关键词过滤）
+// 顶部筛选（一级按内容分类，右侧按权益类型过滤；关键词搜索复用左侧全站搜索）
 const selectedCategory = ref('');
 const accessFilter = ref<'all' | 'free7d' | 'unlocked'>('all');
 const isAccessMenuOpen = ref(false);
@@ -1361,7 +1483,6 @@ const selectAccessFilter = (val: 'all' | 'free7d' | 'unlocked') => {
   accessFilter.value = val;
   isAccessMenuOpen.value = false;
 };
-const searchQuery = ref('');
 
 const filteredReplays = computed(() => {
   return shelfReplays.value.filter(m => {
@@ -1372,22 +1493,12 @@ const filteredReplays = computed(() => {
     if (accessFilter.value === 'free7d' && !isWithin7Days(m)) return false;
     if (accessFilter.value === 'unlocked' && !m.isPurchased) return false;
 
-    if (searchQuery.value.trim()) {
-      const q = searchQuery.value.trim().toLowerCase();
-      const matchTitle = m.title.toLowerCase().includes(q);
-      const matchCreator = m.creator.toLowerCase().includes(q);
-      const matchSummary = (m.summary || '').toLowerCase().includes(q);
-      if (!matchTitle && !matchCreator && !matchSummary) return false;
-    }
     return true;
   });
 });
 
 const galleryReplays = computed(() => {
-  const isDefaultFilter =
-    !selectedCategory.value &&
-    accessFilter.value === 'all' &&
-    !searchQuery.value.trim();
+  const isDefaultFilter = !selectedCategory.value && accessFilter.value === 'all';
   if (spotlightMode.value === 'featured_replay' && spotlightBannerItem.value && isDefaultFilter) {
     return filteredReplays.value.filter(r => r.id !== spotlightBannerItem.value?.id);
   }
@@ -1398,7 +1509,6 @@ const resetReplayFilters = () => {
   selectedCategory.value = '';
   accessFilter.value = 'all';
   isAccessMenuOpen.value = false;
-  searchQuery.value = '';
 };
 
 const cleanTitle = (rawTitle: string) => {
@@ -1444,20 +1554,6 @@ const handleJoinLive = (m: TencentMeetingRecord) => {
   }
 };
 
-// 开播提醒预约（预告卡 / 预告详情页共用，mock 状态驱动）
-const reminderMap = reactive<Record<string, boolean>>({});
-const isReminded = (id: string) => !!reminderMap[id];
-
-const toggleScheduleReminder = (m: TencentMeetingRecord) => {
-  if (reminderMap[m.id]) {
-    reminderMap[m.id] = false;
-    actions.showToast('已取消本场的开播提醒');
-  } else {
-    reminderMap[m.id] = true;
-    actions.showToast(`已预约「${cleanTitle(m.title)}」开播提醒，开播前 15 分钟通知您`);
-  }
-};
-
 // 预告分享：复制分享文案（mock 演示）
 const shareUpcoming = (m: TencentMeetingRecord) => {
   const shareText = `「${cleanTitle(m.title)}」将于 ${formatShortDateTime(m.scheduledStartTime)} 开播，邀你一起参会`;
@@ -1491,10 +1587,16 @@ const handleDocumentClick = (e: MouseEvent) => {
 onMounted(() => {
   document.addEventListener('fullscreenchange', syncFullscreenState);
   document.addEventListener('click', handleDocumentClick);
+  liveCarouselTimer = window.setInterval(() => {
+    if (isLiveCarousel.value && !isLiveCarouselPaused.value && !activeLiveRoom.value && !activeUpcoming.value && !activeReplay.value) {
+      stepLiveCarousel(1);
+    }
+  }, 4500);
 });
 onBeforeUnmount(() => {
   document.removeEventListener('fullscreenchange', syncFullscreenState);
   document.removeEventListener('click', handleDocumentClick);
+  if (liveCarouselTimer) clearInterval(liveCarouselTimer);
   if (likeBumpTimer) clearTimeout(likeBumpTimer);
   if (likeComboTimer) clearTimeout(likeComboTimer);
 });
@@ -1769,11 +1871,9 @@ const seekProgress = (e: MouseEvent) => {
 
 // 单场购买收银台
 const purchasingReplay = ref<TencentMeetingRecord | null>(null);
-const payMethod = ref<'wechat' | 'alipay'>('wechat');
 const isPaying = ref(false);
 
 const openPurchaseModal = (rep: TencentMeetingRecord) => {
-  payMethod.value = 'wechat';
   purchasingReplay.value = rep;
 };
 
@@ -1786,7 +1886,7 @@ const confirmPurchaseReplay = () => {
   if (!purchasingReplay.value || isPaying.value) return;
   const target = purchasingReplay.value;
   isPaying.value = true;
-  // 模拟拉起微信/支付宝支付：1 秒后回调支付成功
+  // 模拟拉起微信支付：1 秒后回调支付成功
   setTimeout(() => {
     actions.purchaseMeetingReplay(target.id);
     isPaying.value = false;
@@ -1855,6 +1955,39 @@ const confirmPurchaseReplay = () => {
   letter-spacing: -0.02em;
 }
 
+.stage-preview-switcher {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 8px;
+  background: #f1f5f9;
+  border: 1px solid rgba(15, 23, 42, 0.06);
+}
+
+.stage-preview-btn {
+  border: none;
+  background: transparent;
+  color: #64748b;
+  font-size: 12px;
+  font-weight: 500;
+  padding: 5px 10px;
+  border-radius: 6px;
+  cursor: pointer;
+  transition: background 0.16s ease, color 0.16s ease, box-shadow 0.16s ease;
+}
+
+.stage-preview-btn:hover {
+  color: #0f172a;
+}
+
+.stage-preview-btn.active {
+  background: #ffffff;
+  color: #0f172a;
+  font-weight: 600;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08);
+}
+
 .select-chevron {
   position: absolute;
   right: 2px;
@@ -1877,7 +2010,7 @@ const confirmPurchaseReplay = () => {
   grid-template-columns: repeat(3, 1fr);
   gap: 18px;
   align-items: stretch;
-  min-height: 280px;
+  height: 280px;
 }
 
 /* 左侧占 2 列的主导播台：深墨石板渐变 + 墨玉/暗金微环境光 + 1px 顶部高光 */
@@ -1886,6 +2019,7 @@ const confirmPurchaseReplay = () => {
   position: relative;
   border-radius: 14px;
   overflow: hidden;
+  box-sizing: border-box;
   background:
     radial-gradient(ellipse 58% 72% at 92% 6%, rgba(16, 152, 118, 0.2), transparent 62%),
     radial-gradient(circle at 10% 100%, rgba(217, 166, 72, 0.08), transparent 44%),
@@ -1900,7 +2034,7 @@ const confirmPurchaseReplay = () => {
   padding: 20px 24px;
   gap: 24px;
   align-items: stretch;
-  min-height: 280px;
+  height: 280px;
   cursor: pointer;
   transition: box-shadow 0.28s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.28s ease;
 }
@@ -1916,7 +2050,28 @@ const confirmPurchaseReplay = () => {
 .stage-main-card.is-full-span,
 .stage-main-card.full-span {
   grid-column: 1 / -1;
-  grid-template-columns: 320px minmax(0, 1fr);
+  grid-template-columns: 420px minmax(0, 1fr);
+  padding: 20px 30px;
+  gap: 32px;
+  height: 280px;
+}
+
+.stage-main-card.is-full-span .stage-main-title {
+  font-size: 22px;
+}
+
+.stage-main-card.is-full-span .stage-main-summary {
+  max-width: 620px;
+}
+
+.stage-speaker-title {
+  font-size: 12px;
+  color: rgba(203, 213, 225, 0.68);
+  padding-left: 8px;
+  border-left: 1px solid rgba(255, 255, 255, 0.14);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 /* 左侧：16:9 演播室实况监视器画面窗（极细高光内框 + 柔和暗角收口） */
@@ -1929,7 +2084,8 @@ const confirmPurchaseReplay = () => {
   display: flex;
   align-items: center;
   justify-content: center;
-  min-height: 238px;
+  height: 100%;
+  min-height: 0;
 }
 
 .stage-monitor-screen::after {
@@ -2049,14 +2205,19 @@ const confirmPurchaseReplay = () => {
   flex-direction: column;
   justify-content: space-between;
   padding: 2px 0;
-  gap: 16px;
+  gap: 12px;
   min-width: 0;
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
 }
 
 .console-info-top {
   display: flex;
   flex-direction: column;
-  gap: 11px;
+  gap: 9px;
+  min-height: 0;
+  overflow: hidden;
 }
 
 .console-ticket-bar {
@@ -2078,6 +2239,60 @@ const confirmPurchaseReplay = () => {
   font-size: 11.5px;
   font-weight: 500;
   letter-spacing: 0.02em;
+}
+
+/* 多场直播并发轮播控制（指示点 + 上/下一场切换） */
+.stage-carousel-ctrl {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.stage-carousel-dots {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-right: 4px;
+}
+
+.stage-carousel-dot {
+  width: 6px;
+  height: 6px;
+  padding: 0;
+  border: none;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.28);
+  cursor: pointer;
+  transition: width 0.22s ease, background 0.22s ease;
+}
+
+.stage-carousel-dot:hover {
+  background: rgba(255, 255, 255, 0.55);
+}
+
+.stage-carousel-dot.active {
+  width: 18px;
+  background: #34d399;
+}
+
+.stage-carousel-arrow {
+  width: 22px;
+  height: 22px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.06);
+  color: rgba(226, 236, 240, 0.85);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background 0.18s ease, border-color 0.18s ease, color 0.18s ease;
+}
+
+.stage-carousel-arrow:hover {
+  background: rgba(255, 255, 255, 0.14);
+  border-color: rgba(255, 255, 255, 0.28);
+  color: #ffffff;
 }
 
 .stage-main-title {
@@ -2111,7 +2326,8 @@ const confirmPurchaseReplay = () => {
   align-items: center;
   justify-content: space-between;
   gap: 14px;
-  padding-top: 14px;
+  padding-top: 12px;
+  flex-shrink: 0;
   border-top: 1px solid rgba(255, 255, 255, 0.08);
 }
 
