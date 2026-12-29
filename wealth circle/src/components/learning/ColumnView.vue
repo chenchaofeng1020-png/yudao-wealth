@@ -1,12 +1,14 @@
 <template>
   <div class="column-page-root" :class="{ 'is-zen-mode': isZenMode }">
-    <!-- Left: Column Tree Navigation (1:1 with Screenshot 1, collapsible) -->
+    <!-- Left: Column Tree Navigation (1:1 with Screenshot 1, collapsible & resizable) -->
     <aside
       class="column-tree-sidebar"
       :class="{
         'tree-collapsed': isZenMode || appState.previewEmbed,
-        'zen-hidden': isZenMode
+        'zen-hidden': isZenMode,
+        'is-resizing': isResizingSidebar
       }"
+      :style="!isZenMode && !appState.previewEmbed ? { width: `${sidebarWidth}px` } : undefined"
     >
       <!-- Header Info Block -->
       <div class="tree-header-card">
@@ -90,6 +92,18 @@
         </div>
       </div>
     </aside>
+
+    <!-- Draggable Vertical Divider -->
+    <div
+      v-if="!isZenMode && !appState.previewEmbed"
+      class="sidebar-resize-handle"
+      :class="{ 'is-dragging': isResizingSidebar }"
+      title="拖动调整目录宽度，双击恢复默认"
+      @mousedown.prevent="startResizeSidebar"
+      @dblclick="resetSidebarWidth"
+    >
+      <div class="resize-handle-line"></div>
+    </div>
 
     <!-- Right: Article Detail & Interactive Reading Viewport -->
     <main class="article-reader-viewport" ref="readerViewportRef">
@@ -345,6 +359,69 @@ import avatarJerry from '@/assets/avatar_jerry.png';
 const readerViewportRef = ref<HTMLElement | null>(null);
 const articleContainerRef = ref<HTMLElement | null>(null);
 
+// Resizable Sidebar Width (220px ~ 440px, persisted in localStorage)
+const SIDEBAR_WIDTH_KEY = 'wealth_column_sidebar_width';
+const DEFAULT_SIDEBAR_WIDTH = 260;
+const MIN_SIDEBAR_WIDTH = 220;
+const MAX_SIDEBAR_WIDTH = 440;
+
+const sidebarWidth = ref(DEFAULT_SIDEBAR_WIDTH);
+const isResizingSidebar = ref(false);
+let resizeStartX = 0;
+let resizeStartWidth = DEFAULT_SIDEBAR_WIDTH;
+
+const loadSidebarWidth = () => {
+  try {
+    const raw = localStorage.getItem(SIDEBAR_WIDTH_KEY);
+    const parsed = raw ? parseInt(raw, 10) : NaN;
+    if (!Number.isNaN(parsed)) {
+      sidebarWidth.value = Math.min(MAX_SIDEBAR_WIDTH, Math.max(MIN_SIDEBAR_WIDTH, parsed));
+    }
+  } catch {
+    /* ignore */
+  }
+};
+
+const saveSidebarWidth = (val: number) => {
+  try {
+    localStorage.setItem(SIDEBAR_WIDTH_KEY, String(Math.round(val)));
+  } catch {
+    /* ignore */
+  }
+};
+
+const onResizeSidebarMove = (e: MouseEvent) => {
+  if (!isResizingSidebar.value) return;
+  const delta = e.clientX - resizeStartX;
+  const next = Math.min(MAX_SIDEBAR_WIDTH, Math.max(MIN_SIDEBAR_WIDTH, resizeStartWidth + delta));
+  sidebarWidth.value = next;
+};
+
+const stopResizeSidebar = () => {
+  if (!isResizingSidebar.value) return;
+  isResizingSidebar.value = false;
+  document.body.style.cursor = '';
+  document.body.style.userSelect = '';
+  window.removeEventListener('mousemove', onResizeSidebarMove);
+  window.removeEventListener('mouseup', stopResizeSidebar);
+  saveSidebarWidth(sidebarWidth.value);
+};
+
+const startResizeSidebar = (e: MouseEvent) => {
+  isResizingSidebar.value = true;
+  resizeStartX = e.clientX;
+  resizeStartWidth = sidebarWidth.value;
+  document.body.style.cursor = 'col-resize';
+  document.body.style.userSelect = 'none';
+  window.addEventListener('mousemove', onResizeSidebarMove);
+  window.addEventListener('mouseup', stopResizeSidebar);
+};
+
+const resetSidebarWidth = () => {
+  sidebarWidth.value = DEFAULT_SIDEBAR_WIDTH;
+  saveSidebarWidth(DEFAULT_SIDEBAR_WIDTH);
+};
+
 // 3. Zen Mode (沉浸模式)
 const isZenMode = ref(false);
 const toggleZenMode = () => {
@@ -589,6 +666,7 @@ const submitComment = () => {
 onMounted(() => {
   window.addEventListener('keydown', handleKeyDown);
   loadReadIds();
+  loadSidebarWidth();
 
   if (!appState.selectedColumnId) {
     appState.selectedColumnId = 'col-us-stock';
@@ -605,6 +683,7 @@ onMounted(() => {
 
 onUnmounted(() => {
   window.removeEventListener('keydown', handleKeyDown);
+  stopResizeSidebar();
 });
 </script>
 
@@ -627,17 +706,18 @@ onUnmounted(() => {
    ============================================================ */
 .column-tree-sidebar {
   width: 260px;
-  min-width: 240px;
-  max-width: 280px;
   display: flex;
   flex-direction: column;
   background: #ffffff;
-  border-right: 1px solid #f1f5f9;
   flex-shrink: 0;
   user-select: none;
-  transition: width 0.28s cubic-bezier(0.4, 0, 0.2, 1), min-width 0.28s ease, max-width 0.28s ease, opacity 0.2s ease, transform 0.28s ease;
+  transition: width 0.24s cubic-bezier(0.4, 0, 0.2, 1), opacity 0.2s ease, transform 0.24s ease;
   position: relative;
   z-index: 10;
+}
+
+.column-tree-sidebar.is-resizing {
+  transition: none;
 }
 
 .column-tree-sidebar.tree-collapsed {
@@ -649,6 +729,33 @@ onUnmounted(() => {
   overflow: hidden;
   border-right: none;
   transform: translateX(-15px);
+}
+
+.sidebar-resize-handle {
+  width: 9px;
+  margin-left: -4px;
+  margin-right: -4px;
+  flex-shrink: 0;
+  cursor: col-resize;
+  position: relative;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  user-select: none;
+}
+
+.resize-handle-line {
+  width: 1px;
+  height: 100%;
+  background: #f1f5f9;
+  transition: background-color 0.15s ease, width 0.15s ease;
+}
+
+.sidebar-resize-handle:hover .resize-handle-line,
+.sidebar-resize-handle.is-dragging .resize-handle-line {
+  width: 2px;
+  background: #10b981;
 }
 
 .tree-header-card {
@@ -780,19 +887,20 @@ onUnmounted(() => {
 .article-leaves-container {
   display: flex;
   flex-direction: column;
+  gap: 2px;
   padding: 2px 0 6px 12px;
 }
 
 .article-leaf-item {
   display: flex;
-  align-items: center;
-  padding: 6px 8px;
+  align-items: flex-start;
+  padding: 7px 8px;
   border-radius: 6px;
   cursor: pointer;
   font-size: 13px;
   color: #334155;
-  line-height: 1.4;
-  transition: all 0.15s ease;
+  line-height: 1.45;
+  transition: background-color 0.15s ease, color 0.15s ease;
 }
 
 .article-leaf-item:hover {
@@ -813,6 +921,7 @@ onUnmounted(() => {
   background: #10b981;
   flex-shrink: 0;
   margin-right: 8px;
+  margin-top: 6px;
 }
 
 /* 未读文章：蓝色小圆点（与站内链接色一致） */
@@ -823,6 +932,7 @@ onUnmounted(() => {
   background: rgb(2, 132, 199);
   flex-shrink: 0;
   margin-right: 8px;
+  margin-top: 6px;
 }
 
 .indent-placeholder {
@@ -832,9 +942,12 @@ onUnmounted(() => {
 
 .leaf-article-title {
   flex: 1;
-  white-space: nowrap;
+  min-width: 0;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
   overflow: hidden;
-  text-overflow: ellipsis;
+  word-break: break-word;
 }
 
 /* 已读文章标题弱化为浅灰，悬浮与选中时恢复正常 */
@@ -982,7 +1095,7 @@ onUnmounted(() => {
 }
 
 .article-formatted-body :deep(.markdown-body) {
-  font-size: 15.5px;
+  font-size: 15px;
   line-height: 1.9;
   color: #334155;
   letter-spacing: 0.2px;

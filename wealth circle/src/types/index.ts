@@ -1,4 +1,4 @@
-export type UserRole = 'founder' | 'vip' | 'partner' | 'member' | 'guest';
+export type UserRole = 'founder' | 'vip' | 'partner' | 'assistant' | 'member' | 'guest';
 
 export interface User {
   id: string;
@@ -8,6 +8,7 @@ export interface User {
   roleTitle: string;
   bio: string;
   joinedAt: string;
+  memberNo?: number;
   vipExpireAt?: string;
   phone?: string;
   followingCount: number;
@@ -33,6 +34,7 @@ export interface Comment {
   content: string;
   createdAt: string;
   likes: number;
+  readCount?: number;
   isLiked?: boolean;
 }
 
@@ -77,6 +79,7 @@ export interface Post {
   images?: string[];
   attachments?: PostAttachment[];
   likes: number;
+  readCount?: number;
   isLiked?: boolean;
   commentsCount: number;
   sharesCount: number;
@@ -245,6 +248,7 @@ export interface MemberRecord {
   status: 'active' | 'muted' | 'expired';
   spendTotal: number;
   joinedAt: string;
+  memberNo?: number;
   lastActive: string;
   notes?: string;
   roleTitle?: string;
@@ -253,4 +257,8 @@ export interface MemberRecord {
   membershipStatus?: 'active' | 'expired';
   membershipStart?: string;
   membershipEnd?: string;
+  // 星友活跃度统计（周/月/总）
+  activityWeek?: number;
+  activityMonth?: number;
+  activityTotal?: number;
 }

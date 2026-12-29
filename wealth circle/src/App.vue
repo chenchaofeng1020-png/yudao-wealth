@@ -66,6 +66,7 @@
     <VideoPlayerModal />
     <UserCenterModal />
     <CommunityMembersModal />
+    <AskExpertsModal />
     <AskQuestionModal />
     <PostDetailModal />
     <SearchResultsModal />
@@ -100,6 +101,7 @@ import ChapterReaderModal from './components/modals/ChapterReaderModal.vue';
 import VideoPlayerModal from './components/modals/VideoPlayerModal.vue';
 import UserCenterModal from './components/modals/UserCenterModal.vue';
 import CommunityMembersModal from './components/modals/CommunityMembersModal.vue';
+import AskExpertsModal from './components/modals/AskExpertsModal.vue';
 import AskQuestionModal from './components/modals/AskQuestionModal.vue';
 import PostDetailModal from './components/modals/PostDetailModal.vue';
 import SearchResultsModal from './components/modals/SearchResultsModal.vue';

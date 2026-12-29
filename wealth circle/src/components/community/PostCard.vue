@@ -10,7 +10,13 @@
               {{ post.author.name }}
             </span>
           </div>
-          <span class="post-time">{{ post.createdAt }}</span>
+          <div class="post-time-row">
+            <span class="post-time">{{ post.createdAt }}</span>
+            <template v-if="canViewReadCount">
+              <span class="post-time-sep">·</span>
+              <span class="post-read-count">{{ getPostReadCount(post) }}人阅读</span>
+            </template>
+          </div>
         </div>
       </div>
 
@@ -255,7 +261,7 @@
 import { ref, computed, watch, nextTick, onMounted, onBeforeUnmount } from 'vue';
 import { Post, UserRole } from '@/types';
 import FileTypeIcon from '@/components/common/FileTypeIcon.vue';
-import { appState, actions } from '@/stores/community';
+import { appState, actions, canViewReadCount, getPostReadCount } from '@/stores/community';
 
 const props = withDefaults(defineProps<{
   post: Post;
@@ -611,10 +617,27 @@ const submitComment = () => {
   font-weight: 600;
 }
 
+.post-time-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-top: 2px;
+}
+
 .post-time {
   font-size: 12px;
   color: #94a3b8;
-  margin-top: 2px;
+}
+
+.post-time-sep {
+  font-size: 12px;
+  color: #cbd5e1;
+}
+
+.post-read-count {
+  font-size: 12px;
+  color: #94a3b8;
+  font-variant-numeric: tabular-nums;
 }
 
 .more-btn {
@@ -670,7 +693,7 @@ const submitComment = () => {
 }
 
 .post-text {
-  font-size: 14px;
+  font-size: 15px;
   color: #334155;
   line-height: 1.68;
 }

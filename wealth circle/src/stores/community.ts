@@ -63,6 +63,10 @@ export const appState = reactive({
   isPublishModalOpen: false,
   isVipJoinModalOpen: false,
   isMembersModalOpen: false,
+  isExpertsModalOpen: false,
+  membersModalView: 'directory' as 'leaderboard' | 'directory',
+  membersModalRoleTab: 'all' as 'all' | 'experts' | 'founder' | 'partner' | 'guest' | 'vip' | 'member',
+  membersModalPeriod: 'week' as 'week' | 'month' | 'total',
   isPostDetailModalOpen: false,
   detailPostId: null as string | null,
   readingChapter: null as { columnTitle: string; chapterTitle: string; summary: string } | null,
@@ -134,6 +138,18 @@ export const isManager = computed(() => {
   return appState.user.role === 'founder' || appState.user.role === 'partner';
 });
 
+// 仅星主、合伙人、小助理可见资讯阅读人数
+export const canViewReadCount = computed(() => {
+  return ['founder', 'partner', 'assistant'].includes(appState.user.role);
+});
+
+export const getPostReadCount = (post?: Post | null): number => {
+  if (!post) return 0;
+  if (typeof post.readCount === 'number' && post.readCount > 0) return post.readCount;
+  const seed = String(post.id || '').split('').reduce((acc, ch) => acc + ch.charCodeAt(0), 0);
+  return Math.max(28, (post.likes || 10) * 6 + (seed % 85) + 42);
+};
+
 // 计算属性：当前用户是否为会员及以上身份（VIP会员 / 合伙人 / 星主）
 export const isVipOrAbove = computed(() => {
   return appState.isVipMember || ['founder', 'partner', 'vip'].includes(appState.user.role);
@@ -201,6 +217,108 @@ export const roleLabelMap: Record<UserRole, string> = {
   vip: '会员',
   member: '星友',
   guest: '嘉宾',
+};
+
+export type LeaderboardPeriod = 'week' | 'month' | 'total';
+
+const OFFICIAL_ROLES: UserRole[] = ['founder', 'partner', 'guest'];
+
+export const isExpertRole = (role: UserRole) => OFFICIAL_ROLES.includes(role);
+
+export const getMemberScore = (m: MemberRecord, period: LeaderboardPeriod): number => {
+  if (period === 'month') return m.activityMonth ?? 0;
+  if (period === 'total') return m.activityTotal ?? 0;
+  return m.activityWeek ?? 0;
+};
+
+// 注意：演示账号中 demoGuestUserMock 的 role 字段历史命名为 'guest'（实际代表未开通会员的普通星友），
+// 而 membersMock 中的 'guest' 代表特邀嘉宾；因此判断当前登录用户是否为官方角色时以视角为准。
+export const isCurrentUserOfficial = () => {
+  return appState.currentPerspective === 'founder' || appState.user.role === 'founder' || appState.user.role === 'partner';
+};
+
+// 星友活跃度排行（排除星主/合伙人/嘉宾等官方角色，仅统计会员与星友）
+// 按加入时间递增分配星友编号（加入越早编号越小，最新加入编号最大）
+export const getMemberNoMap = (): Record<string, number> => {
+  const ordered = [...appState.members].sort(
+    (a, b) => new Date(a.joinedAt).getTime() - new Date(b.joinedAt).getTime()
+  );
+  const map: Record<string, number> = {};
+  ordered.forEach((m, idx) => {
+    map[m.id] = idx + 1;
+  });
+  return map;
+};
+
+export const getActivityLeaderboard = (period: LeaderboardPeriod = 'week') => {
+  const baseList = appState.members.filter(m => !OFFICIAL_ROLES.includes(m.role) && m.status === 'active');
+
+  // 若当前登录用户是非官方角色（如改过昵称或新注册），确保其本人也在榜单数据中可被匹配高亮
+  const user = appState.user;
+  const isCurrentEligible = !isCurrentUserOfficial();
+  const existsInList = baseList.some(m => m.name === user.name);
+  const combined: MemberRecord[] = [...baseList];
+  if (isCurrentEligible && user.name && !existsInList) {
+    combined.push({
+      id: user.id || 'm-current-user',
+      name: user.name,
+      avatar: user.avatar,
+      phone: user.phone || '',
+      role: user.role === 'vip' ? 'vip' : 'member',
+      status: 'active',
+      spendTotal: 0,
+      joinedAt: user.joinedAt || '2024-09-16',
+      lastActive: '刚刚',
+      activityWeek: user.role === 'vip' ? 268 : 64,
+      activityMonth: user.role === 'vip' ? 990 : 180,
+      activityTotal: user.role === 'vip' ? 3580 : 320,
+    });
+  }
+
+  const noMap = getMemberNoMap();
+  const nextNo = appState.members.length + 1;
+
+  return combined
+    .map(m => ({
+      ...m,
+      memberNo: (typeof m.memberNo === 'number' && m.memberNo > 0) ? m.memberNo : (noMap[m.id] || nextNo),
+      score: getMemberScore(m, period),
+    }))
+    .sort((a, b) => b.score - a.score)
+    .slice(0, 50)
+    .map((m, idx) => ({
+      ...m,
+      rank: idx + 1,
+    }));
+};
+
+// 当前登录用户在活跃榜中的排名状态
+export const getCurrentUserRankInfo = (period: LeaderboardPeriod = 'week') => {
+  const user = appState.user;
+  if (isCurrentUserOfficial()) {
+    return { eligible: false as const, rank: null, score: 0, gapToPrev: 0, memberNo: 0 };
+  }
+  const ranked = getActivityLeaderboard(period);
+  const idx = ranked.findIndex(item => item.name === user.name);
+  if (idx !== -1) {
+    const cur = ranked[idx];
+    const prev = idx > 0 ? ranked[idx - 1] : null;
+    return {
+      eligible: true as const,
+      rank: cur.rank,
+      score: cur.score,
+      memberNo: cur.memberNo,
+      gapToPrev: prev ? Math.max(1, prev.score - cur.score + 1) : 0,
+    };
+  }
+  const fallbackScore = period === 'month' ? 68 : period === 'total' ? 120 : 24;
+  const last = ranked[ranked.length - 1];
+  return {
+    eligible: true as const,
+    rank: null,
+    score: fallbackScore,
+    gapToPrev: last ? Math.max(1, last.score - fallbackScore + 1) : 0,
+  };
 };
 
 // 用户主页：按姓名解析用户资料（依次从当前用户、帖子作者、评论者、成员名录中查找）
@@ -923,12 +1041,29 @@ export const actions = {
     }
   },
 
-  // 星球成员弹窗
-  openMembersModal() {
+  // 星球成员 / 活跃榜弹窗（支持按入口直达指定视图与分组）
+  openMembersModal(options?: {
+    view?: 'leaderboard' | 'directory';
+    roleTab?: 'all' | 'experts' | 'founder' | 'partner' | 'guest' | 'vip' | 'member';
+    period?: 'week' | 'month' | 'total';
+  }) {
+    appState.membersModalView = options?.view ?? 'directory';
+    appState.membersModalRoleTab = options?.roleTab ?? 'all';
+    if (options?.period) {
+      appState.membersModalPeriod = options.period;
+    }
     appState.isMembersModalOpen = true;
   },
   closeMembersModal() {
     appState.isMembersModalOpen = false;
+  },
+
+  // 可提问专家专属弹窗
+  openExpertsModal() {
+    appState.isExpertsModalOpen = true;
+  },
+  closeExpertsModal() {
+    appState.isExpertsModalOpen = false;
   },
 
   // 主题详情弹窗

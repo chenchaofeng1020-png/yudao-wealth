@@ -71,9 +71,9 @@
 
       <!-- 第二行：成员头像与快捷辅助操作 (去提问、分享/开通会员) -->
       <view class="members-join-row">
-        <!-- 左侧：星友头像叠层 (点击查看星友名录) + 去提问胶囊 -->
+        <!-- 左侧：星友头像叠层 (直达全部星友名录) + 去提问胶囊 (仅打开可提问对象) -->
         <view class="hero-left-group">
-          <view class="avatar-stack-bubbles" @tap="actions.openMembersModal">
+          <view class="avatar-stack-bubbles" @tap="goAllMembersDirectory">
             <image src="/static/avatar_mark.png" class="stack-avatar-item" mode="aspectFill" />
             <image src="/static/avatar_rich.png" class="stack-avatar-item" mode="aspectFill" />
             <image src="/static/avatar_john.png" class="stack-avatar-item" mode="aspectFill" />
@@ -83,7 +83,7 @@
               <view class="stack-more-dot"></view>
             </view>
           </view>
-          <view class="btn-hero-capsule" @tap="actions.openMembersModal">
+          <view class="btn-hero-capsule" @tap="actions.openMembersModal('experts')">
             <text class="hero-capsule-text">去提问</text>
             <svg class="hero-capsule-arrow" width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
               <polyline points="9 18 15 12 9 6"></polyline>
@@ -229,6 +229,10 @@ import CommunityMembersModal from '../../components/CommunityMembersModal.vue';
 import VipJoinModal from '../../components/VipJoinModal.vue';
 import SharePlanetModal from '../../components/SharePlanetModal.vue';
 import PostShareModal from '../../components/PostShareModal.vue';
+
+const goAllMembersDirectory = () => {
+  uni.navigateTo({ url: '/pages/member/leaderboard?view=directory' });
+};
 
 // 页面滚动位置监听 (Apple 原生 Large Title 收缩机制)
 const scrollTop = ref(0);

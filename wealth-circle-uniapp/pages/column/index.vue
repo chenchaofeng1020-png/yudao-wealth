@@ -641,37 +641,72 @@
       </view>
     </view>
 
-    <!-- ==================== 视图 D：深度专栏（扁平文章信息流，直接铺开） ==================== -->
+    <!-- ==================== 视图 D：深度专栏（按专栏分组整合查看） ==================== -->
     <view v-if="activeLens === 'all' || activeLens === 'column'" class="wx-column-section" :class="{ 'is-standalone': activeLens === 'column' }">
       <view v-if="activeLens === 'all'" class="wx-section-head">
         <text class="block-title">深度专栏</text>
         <view class="block-more" @tap="switchLens('column')">
-          <text class="block-more-txt">全部</text>
+          <text class="block-more-txt num-tabular">{{ sortedColumns.length }} 个专栏</text>
           <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
             <polyline points="9 18 15 12 9 6"></polyline>
           </svg>
         </view>
       </view>
 
-      <!-- 横向单行分类筛选胶囊 -->
-      <scroll-view class="wx-chips-scroll" :scroll-x="true" :show-scrollbar="false">
-        <view class="wx-chips-track">
+      <!-- 横向单行专栏分组栏 + 右侧极简无边框全部分组图标 -->
+      <view class="col-group-nav-bar" :class="{ 'is-sticky': activeLens === 'column' }">
+        <scroll-view
+          class="col-group-scroll"
+          :scroll-x="true"
+          :show-scrollbar="false"
+          :scroll-into-view="groupScrollAnchor"
+          :scroll-with-animation="true"
+          @wheel="onGroupBarWheel"
+        >
+          <view class="col-group-track">
+            <view
+              v-for="col in sortedColumns"
+              :key="col.id"
+              :id="'col-tab-' + col.id"
+              class="chip-pill"
+              :class="{ 'is-active': selectedColumnId === col.id }"
+              @tap="selectColumnGroup(col.id)"
+            >
+              <text class="chip-pill-txt">{{ col.title }}</text>
+            </view>
+          </view>
+        </scroll-view>
+
+        <view class="col-group-all-wrap">
+          <view class="col-group-fade"></view>
           <view
-            v-for="cat in categoryOptions"
-            :key="cat.key"
-            class="chip-pill"
-            :class="{ 'is-active': selectedCategoryKey === cat.key }"
-            @tap="selectedCategoryKey = cat.key"
+            class="col-group-all-btn"
+            aria-label="查看全部分组"
+            @tap="openAllGroupsSheet"
           >
-            <text class="chip-pill-txt">{{ cat.label }}</text>
+            <svg
+              width="16"
+              height="16"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            >
+              <rect x="3" y="3" width="7" height="7" rx="1.5"></rect>
+              <rect x="14" y="3" width="7" height="7" rx="1.5"></rect>
+              <rect x="3" y="14" width="7" height="7" rx="1.5"></rect>
+              <rect x="14" y="14" width="7" height="7" rx="1.5"></rect>
+            </svg>
           </view>
         </view>
-      </scroll-view>
+      </view>
 
-      <!-- 单篇文章扁平信息流（直接铺开） -->
-      <view v-if="visibleFeedArticles.length > 0" class="wx-article-feed">
+      <!-- 当前专栏整合文章列表 -->
+      <view v-if="visibleColumnArticles.length > 0" class="wx-article-feed">
         <view
-          v-for="item in visibleFeedArticles"
+          v-for="item in visibleColumnArticles"
           :key="item.chapter.id"
           class="wx-article-card"
           :class="{ 'is-read': isArticleRead(item.chapter.id) }"
@@ -698,30 +733,36 @@
             <image :src="item.thumb" class="wx-art-thumb" mode="aspectFill" />
           </view>
 
-          <!-- 左下角来源行：头像 + 作者 · 所属专栏 -->
-          <view class="wx-art-source-row">
-            <image :src="item.avatar" class="wx-art-avatar" mode="aspectFill" />
-            <text class="wx-art-author" :class="{ 'is-read': isArticleRead(item.chapter.id) }">{{ item.author }}</text>
-            <text class="wx-art-dot">·</text>
-            <text class="wx-art-col" :class="{ 'is-read': isArticleRead(item.chapter.id) }">{{ item.col.title }}</text>
+          <!-- 底部作者与状态行 -->
+          <view class="wx-art-meta-row">
+            <view class="wx-art-meta-left">
+              <image :src="item.avatar" class="wx-art-avatar" mode="aspectFill" />
+              <text class="wx-art-author" :class="{ 'is-read': isArticleRead(item.chapter.id) }">{{ item.author }}</text>
+              <template v-if="item.chapter.createdAt">
+                <text class="wx-art-dot">·</text>
+                <text class="wx-art-date num-tabular">{{ item.chapter.createdAt.split(' ')[0] }}</text>
+              </template>
+            </view>
+            <view class="wx-art-meta-right">
+              <text v-if="item.chapter.isFreeTrial && !isVipOrAbove" class="wx-art-trial">试读</text>
+              <view v-if="!isArticleRead(item.chapter.id)" class="wx-art-unread-dot"></view>
+              <text v-else class="wx-art-read-txt">已读</text>
+            </view>
           </view>
         </view>
 
-        <!-- 全部大厅底部查看更多入口 -->
+        <!-- 全部大厅底部进入完整专栏目录 -->
         <view
-          v-if="activeLens === 'all' && filteredFeedArticles.length > visibleFeedArticles.length"
+          v-if="activeLens === 'all' && activeColumnArticles.length > visibleColumnArticles.length"
           class="wx-view-all-btn"
           @tap="switchLens('column')"
         >
-          <text class="wx-view-all-txt">查看全部 ›</text>
+          <text class="wx-view-all-txt num-tabular">查看本专栏全部 {{ activeColumnArticles.length }} 篇 ›</text>
         </view>
       </view>
 
       <view v-else class="empty-state-box">
-        <text class="empty-hint">暂无匹配文章</text>
-        <view class="btn-reset-chip" @tap="resetAllFilters">
-          <text class="btn-reset-txt">查看全部文章</text>
-        </view>
+        <text class="empty-hint">该专栏暂无收录文章</text>
       </view>
     </view>
 
@@ -852,6 +893,60 @@
       </view>
     </view>
 
+    <!-- 轻量工具面板 C：全部分组底部抽屉（层级高于 TabBar） -->
+    <view v-if="isAllGroupsOpen" class="utility-mask" @tap="isAllGroupsOpen = false">
+      <view class="utility-sheet" @tap.stop>
+        <view class="sheet-drag-bar"></view>
+        <view class="utility-head">
+          <view class="groups-sheet-title-wrap">
+            <text class="utility-title">全部分组</text>
+            <text class="groups-sheet-count num-tabular">{{ sortedColumns.length }}</text>
+          </view>
+          <view class="utility-close" @tap="isAllGroupsOpen = false">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#64748b" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <line x1="18" y1="6" x2="6" y2="18"></line>
+              <line x1="6" y1="6" x2="18" y2="18"></line>
+            </svg>
+          </view>
+        </view>
+
+        <scroll-view class="utility-scroll" scroll-y="true">
+          <view class="col-groups-grid">
+            <view
+              v-for="col in sortedColumns"
+              :key="col.id"
+              class="col-group-grid-card"
+              :class="{ 'is-active': selectedColumnId === col.id }"
+              @tap="handlePickGroupFromSheet(col.id)"
+            >
+              <text class="col-group-card-title">{{ col.title }}</text>
+              <view class="col-group-card-foot">
+                <text class="col-group-card-meta num-tabular">{{ (col.chapters || []).length }} 篇</text>
+                <svg
+                  v-if="selectedColumnId === col.id"
+                  width="14"
+                  height="14"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="#059669"
+                  stroke-width="2.6"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                >
+                  <polyline points="20 6 9 17 4 12"></polyline>
+                </svg>
+                <text
+                  v-else-if="getColumnUnreadCount(col) > 0"
+                  class="col-group-card-unread num-tabular"
+                >{{ getColumnUnreadCount(col) }} 未读</text>
+                <text v-else class="col-group-card-read">已读</text>
+              </view>
+            </view>
+          </view>
+        </scroll-view>
+      </view>
+    </view>
+
     <!-- 专栏分享与 VIP 开通弹窗 -->
     <ColumnShareModal />
     <VipJoinModal />
@@ -859,7 +954,7 @@
 </template>
 
 <script setup>
-import { ref, computed } from 'vue';
+import { ref, computed, watch, nextTick } from 'vue';
 import { appState, actions, isVipOrAbove, isIosPayChannel } from '@/store/community.js';
 import {
   learningState,
@@ -1086,15 +1181,64 @@ const searchTotalCount = computed(() => {
   return searchMatchedCourses.value.length + searchMatchedLives.value.length + searchMatchedChapters.value.length;
 });
 
-// ---------------- 深度专栏（扁平文章信息流） ----------------
-const selectedCategoryKey = ref('all');
-const categoryOptions = [
-  { key: 'all', label: '全部' },
-  { key: 'macro', label: '宏观美股' },
-  { key: 'tech', label: 'AI科技产业' },
-  { key: 'asset', label: '大类资产' },
-  { key: 'strategy', label: '买方实战' }
-];
+// ---------------- 深度专栏（对齐 PC 端：按专栏分组整合查看，无「全部」） ----------------
+const sortedColumns = computed(() => {
+  return [...(appState.columns || [])].sort((a, b) => (b.sortNo ?? 0) - (a.sortNo ?? 0));
+});
+
+const selectedColumnId = ref('');
+const groupScrollAnchor = ref('');
+const isAllGroupsOpen = ref(false);
+
+watch(
+  sortedColumns,
+  (cols) => {
+    if (!cols.length) {
+      selectedColumnId.value = '';
+      return;
+    }
+    const exists = cols.some(c => c.id === selectedColumnId.value);
+    if (!exists) {
+      selectedColumnId.value = cols[0].id;
+    }
+  },
+  { immediate: true }
+);
+
+const syncGroupScrollAnchor = (colId) => {
+  if (!colId) return;
+  groupScrollAnchor.value = '';
+  nextTick(() => {
+    groupScrollAnchor.value = `col-tab-${colId}`;
+  });
+};
+
+const selectColumnGroup = (colId) => {
+  if (!colId) return;
+  selectedColumnId.value = colId;
+  syncGroupScrollAnchor(colId);
+  if (activeLens.value === 'column') {
+    uni.pageScrollTo({ scrollTop: 0, duration: 120 });
+  }
+};
+
+const openAllGroupsSheet = () => {
+  isAllGroupsOpen.value = true;
+};
+
+const handlePickGroupFromSheet = (colId) => {
+  isAllGroupsOpen.value = false;
+  selectColumnGroup(colId);
+};
+
+// 桌面端鼠标滚轮在横向分组栏上可直接横向滚动
+const onGroupBarWheel = (e) => {
+  if (!e || typeof e.deltaY !== 'number' || Math.abs(e.deltaY) <= Math.abs(e.deltaX || 0)) return;
+  const scrollContainer = e.currentTarget?.querySelector?.('.uni-scroll-view') || e.currentTarget;
+  if (!scrollContainer || scrollContainer.scrollWidth <= scrollContainer.clientWidth) return;
+  e.preventDefault();
+  scrollContainer.scrollLeft += e.deltaY;
+};
 
 const columnAvatarPool = [
   '/static/avatar_rich.png',
@@ -1122,43 +1266,48 @@ const getColumnAvatar = (col, colIdx) => {
   return columnAvatarPool[colIdx % columnAvatarPool.length];
 };
 
-// 交错平铺所有专栏文章（让不同主题与作者的文章自然流式穿插）
-const allColumnArticles = computed(() => {
-  const cols = appState.columns || [];
-  const maxLen = cols.reduce((m, c) => Math.max(m, (c.chapters || []).length), 0);
-  const feed = [];
-  for (let round = 0; round < maxLen; round++) {
-    cols.forEach((col, colIdx) => {
-      const chapter = col.chapters && col.chapters[round];
-      if (!chapter) return;
-      const thumb = round === 0 && col.cover
-        ? col.cover
-        : subThumbPool[(colIdx * 3 + round) % subThumbPool.length];
-      feed.push({
-        col,
-        chapter,
-        author: chapter.author || col.author,
-        avatar: getColumnAvatar(col, colIdx),
-        thumb
-      });
-    });
-  }
-  return feed;
+const activeColumn = computed(() => {
+  return sortedColumns.value.find(c => c.id === selectedColumnId.value) || sortedColumns.value[0] || null;
 });
 
-const filteredFeedArticles = computed(() => {
-  if (selectedCategoryKey.value === 'all') return allColumnArticles.value;
-  return allColumnArticles.value.filter(item => item.col.category === selectedCategoryKey.value);
+const activeColumnIndex = computed(() => {
+  if (!activeColumn.value) return 0;
+  const idx = sortedColumns.value.findIndex(c => c.id === activeColumn.value.id);
+  return idx >= 0 ? idx : 0;
 });
 
-const visibleFeedArticles = computed(() => {
+const activeColumnArticles = computed(() => {
+  const col = activeColumn.value;
+  if (!col) return [];
+  const colIdx = activeColumnIndex.value;
+  const chapters = [...(col.chapters || [])].sort((a, b) => (b.sortNo ?? 0) - (a.sortNo ?? 0));
+  return chapters.map((chapter, idx) => {
+    const thumb = idx === 0 && col.cover
+      ? col.cover
+      : subThumbPool[(colIdx * 3 + idx) % subThumbPool.length];
+    return {
+      col,
+      chapter,
+      author: chapter.author || col.author,
+      avatar: getColumnAvatar(col, colIdx),
+      thumb
+    };
+  });
+});
+
+const visibleColumnArticles = computed(() => {
   if (activeLens.value === 'all') {
-    return filteredFeedArticles.value.slice(0, 10);
+    return activeColumnArticles.value.slice(0, 5);
   }
-  return filteredFeedArticles.value;
+  return activeColumnArticles.value;
 });
 
 const isArticleRead = (articleId) => appState.readArticleIds.includes(articleId);
+
+const getColumnUnreadCount = (col) => {
+  if (!col || !col.chapters) return 0;
+  return col.chapters.filter(ch => !isArticleRead(ch.id)).length;
+};
 
 const isNewBadge = (chapter) => {
   if (isArticleRead(chapter.id) || chapter.isNew === false) return false;
@@ -1176,10 +1325,9 @@ const handleOpenChapter = (colId, chapterId) => {
   });
 };
 
-const closePopovers = () => {};
-
-const resetAllFilters = () => {
-  selectedCategoryKey.value = 'all';
+const closePopovers = () => {
+  accessMenuOpen.value = false;
+  isAllGroupsOpen.value = false;
 };
 </script>
 
@@ -2530,13 +2678,13 @@ page {
   color: var(--ac-accent);
 }
 
-/* ==================== 6. 深度专栏区（扁平文章信息流） ==================== */
+/* ==================== 6. 深度专栏区（按专栏分组整合查看） ==================== */
 .wx-column-section {
   padding: 10px 16px 24px 16px;
   background: var(--ac-bg);
 
   &.is-standalone {
-    padding-top: 14px;
+    padding-top: 0;
   }
 }
 
@@ -2544,21 +2692,79 @@ page {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  margin-bottom: 12px;
+  margin-bottom: 10px;
 }
 
-.wx-chips-scroll {
+.col-group-nav-bar {
+  position: relative;
+  z-index: 42;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
   width: calc(100% + 32px);
-  margin: 0 -16px 12px -16px;
+  margin: 0 -16px 10px -16px;
+  padding: 10px 0 8px 0;
+  background: var(--ac-bg);
+
+  &.is-sticky {
+    position: sticky;
+    top: calc(constant(safe-area-inset-top) + 88px);
+    top: calc(env(safe-area-inset-top) + 88px);
+    background: rgba(246, 247, 249, 0.96);
+    backdrop-filter: blur(16px) saturate(150%);
+    -webkit-backdrop-filter: blur(16px) saturate(150%);
+  }
+}
+
+.col-group-scroll {
+  flex: 1;
+  min-width: 0;
   white-space: nowrap;
 }
 
-.wx-chips-track {
+.col-group-track {
   display: inline-flex;
   flex-wrap: nowrap;
   align-items: center;
   gap: 8px;
-  padding: 0 16px;
+  padding: 0 28px 0 16px;
+}
+
+.col-group-all-wrap {
+  position: relative;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  padding-right: 6px;
+  background: var(--ac-bg);
+}
+
+.col-group-fade {
+  position: absolute;
+  left: -26px;
+  top: 0;
+  bottom: 0;
+  width: 26px;
+  pointer-events: none;
+  background: linear-gradient(90deg, rgba(246, 247, 249, 0) 0%, #f6f7f9 100%);
+}
+
+.col-group-all-btn {
+  width: 34px;
+  height: 30px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--ac-ink-2);
+  cursor: pointer;
+  transition: background-color 0.14s ease, color 0.14s ease;
+
+  &:active {
+    background: rgba(15, 23, 42, 0.06);
+    color: var(--ac-ink-1);
+  }
 }
 
 .wx-article-feed {
@@ -2576,6 +2782,7 @@ page {
   display: flex;
   flex-direction: column;
   gap: 10px;
+  cursor: pointer;
   transition: transform 0.14s ease, background-color 0.14s ease;
 
   &:active {
@@ -2584,7 +2791,14 @@ page {
   }
 }
 
-.wx-art-source-row {
+.wx-art-meta-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.wx-art-meta-left {
   display: flex;
   align-items: center;
   gap: 6px;
@@ -2603,12 +2817,20 @@ page {
   font-size: 11.5px;
   font-weight: 600;
   color: #475569;
-  flex-shrink: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 
   &.is-read {
     color: #94a3b8;
     font-weight: 500;
   }
+}
+
+.wx-art-date {
+  font-size: 11.5px;
+  color: var(--ac-ink-4);
+  flex-shrink: 0;
 }
 
 .wx-art-dot {
@@ -2617,17 +2839,33 @@ page {
   flex-shrink: 0;
 }
 
-.wx-art-col {
-  font-size: 11.5px;
-  color: #64748b;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  min-width: 0;
+.wx-art-meta-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
 
-  &.is-read {
-    color: #94a3b8;
-  }
+.wx-art-trial {
+  font-size: 10.5px;
+  font-weight: 600;
+  color: var(--ac-accent);
+  background: var(--ac-accent-soft);
+  padding: 1px 6px;
+  border-radius: var(--ac-r-tag);
+  line-height: 1.4;
+}
+
+.wx-art-unread-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #3b82f6;
+}
+
+.wx-art-read-txt {
+  font-size: 11px;
+  color: var(--ac-ink-4);
 }
 
 .wx-art-new {
@@ -2722,13 +2960,25 @@ page {
   position: fixed;
   inset: 0;
   z-index: 1050;
-  background: rgba(7, 21, 43, 0.48);
+  background: rgba(7, 21, 43, 0.42);
   display: flex;
   flex-direction: column;
   justify-content: flex-end;
+  align-items: center;
+}
+
+@media screen and (min-width: 641px) {
+  .utility-mask {
+    left: 50%;
+    right: auto;
+    width: 420px;
+    transform: translateX(-50%);
+  }
 }
 
 .utility-sheet {
+  width: 100%;
+  max-width: 420px;
   background: #ffffff;
   border-radius: 12px 12px 0 0;
   max-height: 76vh;
@@ -2740,6 +2990,91 @@ page {
   &.is-tall {
     height: 82vh;
   }
+}
+
+.groups-sheet-title-wrap {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+}
+
+.groups-sheet-count {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--ac-accent);
+}
+
+.col-groups-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  padding-bottom: 12px;
+}
+
+.col-group-grid-card {
+  background: var(--ac-bg);
+  border: 1px solid rgba(15, 23, 42, 0.06);
+  border-radius: var(--ac-r-card);
+  padding: 12px;
+  min-height: 76px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 10px;
+  cursor: pointer;
+  transition: transform 0.14s ease, border-color 0.15s ease, background-color 0.15s ease;
+
+  &:active {
+    transform: scale(0.98);
+  }
+
+  &.is-active {
+    background: var(--ac-accent-soft);
+    border-color: rgba(5, 150, 105, 0.42);
+
+    .col-group-card-title {
+      color: #065f46;
+    }
+
+    .col-group-card-meta {
+      color: var(--ac-accent);
+    }
+  }
+}
+
+.col-group-card-title {
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--ac-ink-1);
+  line-height: 1.38;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.col-group-card-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.col-group-card-meta {
+  font-size: 11.5px;
+  font-weight: 500;
+  color: var(--ac-ink-3);
+}
+
+.col-group-card-unread {
+  font-size: 11px;
+  font-weight: 600;
+  color: #3b82f6;
+}
+
+.col-group-card-read {
+  font-size: 11px;
+  color: var(--ac-ink-4);
 }
 
 .sheet-drag-bar {

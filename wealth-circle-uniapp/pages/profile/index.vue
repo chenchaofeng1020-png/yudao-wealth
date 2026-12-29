@@ -88,23 +88,30 @@
 
     <!-- 列表卡片组（对齐截图：纯白圆角卡片、单色线框图标、内嵌发丝分割线） -->
     <view class="list-cards-wrapper">
-      <!-- 独立单卡：深度专栏（对齐截图「已购订单」独立卡位） -->
-      <view class="card-group single-cell-group" @tap="goColumnPage">
-        <view class="cell-left">
-          <svg class="cell-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#1f2329" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"></path>
-            <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"></path>
-          </svg>
-          <text class="cell-title">深度专栏</text>
+      <!-- 星友活跃榜极简轻量单行卡（右侧 Top 3 重叠头像） -->
+      <view class="card-group single-cell-group lb-entry-card" @tap="goLeaderboard">
+        <view class="lb-entry-left">
+          <text class="lb-entry-title">星友活跃榜</text>
+          <text class="lb-entry-sub">{{ lbEntrySubtext }}</text>
         </view>
-        <view class="cell-right">
+        <view class="lb-entry-right">
+          <view class="lb-avatar-stack">
+            <image
+              v-for="item in topThreeMembers"
+              :key="item.id"
+              :src="item.avatar"
+              class="lb-stack-avatar"
+              :class="{ 'is-first': item.rank === 1 }"
+              mode="aspectFill"
+            />
+          </view>
           <svg class="cell-chevron" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#c4c9d1" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
             <polyline points="9 18 15 12 9 6"></polyline>
           </svg>
         </view>
       </view>
 
-      <!-- 组合卡片 1（活动中心、会员提问、理财资讯） -->
+      <!-- 组合卡片 1（活动中心、提问记录、电脑端访问） -->
       <view class="card-group multi-cell-group">
         <!-- 活动中心 -->
         <view class="cell-item" @tap="goActivities">
@@ -127,13 +134,13 @@
 
         <view class="cell-divider"></view>
 
-        <!-- 会员提问 -->
+        <!-- 提问记录 -->
         <view class="cell-item" @tap="showQuestionsToast">
           <view class="cell-left">
             <svg class="cell-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#1f2329" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
               <path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"></path>
             </svg>
-            <text class="cell-title">会员提问</text>
+            <text class="cell-title">提问记录</text>
           </view>
           <view class="cell-right">
             <svg class="cell-chevron" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#c4c9d1" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -144,23 +151,24 @@
 
         <view class="cell-divider"></view>
 
-        <!-- 理财资讯 -->
-        <view class="cell-item" @tap="goFeedPage">
+        <!-- 电脑端访问 -->
+        <view class="cell-item" @tap="openPcGuide">
           <view class="cell-left">
             <svg class="cell-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#1f2329" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M19 20H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v1m2 13a2 2 0 0 1-2-2V7m2 13a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-2m-4-3H9M7 16h6M7 8h6v4H7V8z"></path>
+              <rect x="2" y="3" width="20" height="14" rx="2" ry="2"></rect>
+              <line x1="8" y1="21" x2="16" y2="21"></line>
+              <line x1="12" y1="17" x2="12" y2="21"></line>
             </svg>
-            <text class="cell-title">理财资讯</text>
+            <text class="cell-title">电脑端访问</text>
           </view>
           <view class="cell-right">
+            <text class="cell-hint-txt">大屏查看</text>
             <svg class="cell-chevron" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#c4c9d1" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
               <polyline points="9 18 15 12 9 6"></polyline>
             </svg>
           </view>
         </view>
       </view>
-
-
 
       <!-- 体验演示视角切换（验收控制台） -->
       <view class="card-group console-card-group">
@@ -332,6 +340,35 @@
       </view>
     </view>
 
+    <!-- 电脑端访问说明抽屉 -->
+    <view v-if="isPcGuideVisible" class="edit-overlay pc-guide-overlay" @tap="isPcGuideVisible = false">
+      <view class="edit-sheet pc-guide-sheet" @tap.stop>
+        <view class="edit-sheet-handle"></view>
+        <view class="edit-sheet-header">
+          <text class="edit-sheet-title">电脑端访问</text>
+          <view class="edit-sheet-close" @tap="isPcGuideVisible = false">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#64748b" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <line x1="18" y1="6" x2="6" y2="18"></line>
+              <line x1="6" y1="6" x2="18" y2="18"></line>
+            </svg>
+          </view>
+        </view>
+
+        <view class="pc-guide-body">
+          <text class="pc-guide-desc">在电脑浏览器打开下方网址并登录同一账号，即可大屏查看资讯、深度专栏与课程内容。</text>
+          <view class="pc-url-box" @tap="copyPcUrl">
+            <text class="pc-url-txt">{{ pcWebUrl }}</text>
+          </view>
+        </view>
+
+        <view class="pc-guide-footer">
+          <view class="pc-copy-btn" @tap="copyPcUrl">
+            <text class="pc-copy-btn-txt">复制网址</text>
+          </view>
+        </view>
+      </view>
+    </view>
+
     <!-- 会员开通弹窗抽屉 -->
     <VipJoinModal />
 
@@ -350,7 +387,7 @@
 <script setup>
 import { ref, reactive, computed, onMounted } from 'vue';
 import { onLoad } from '@dcloudio/uni-app';
-import { appState, actions, isVipOrAbove, isIosPayChannel } from '../../store/community.js';
+import { appState, actions, isVipOrAbove, isIosPayChannel, getActivityLeaderboard, getCurrentUserRankInfo } from '../../store/community.js';
 import VipJoinModal from '../../components/VipJoinModal.vue';
 import SharePlanetModal from '../../components/SharePlanetModal.vue';
 import RolePrivilegeModal from '../../components/RolePrivilegeModal.vue';
@@ -492,20 +529,49 @@ const saveProfile = () => {
   uni.showToast({ title: '名片资料已更新', icon: 'success' });
 };
 
+const topThreeMembers = computed(() => getActivityLeaderboard('week').slice(0, 3));
+const myWeeklyRank = computed(() => getCurrentUserRankInfo('week'));
+const lbEntrySubtext = computed(() => {
+  if (!myWeeklyRank.value.eligible) return '近7天活跃排行';
+  if (myWeeklyRank.value.rank) return `近7天 · 第 ${myWeeklyRank.value.rank} 名 · ${myWeeklyRank.value.score} 分`;
+  return `近7天 · ${myWeeklyRank.value.score} 分`;
+});
+
 const goActivities = () => {
   uni.navigateTo({ url: '/pages/activity/index' });
 };
 
-const goColumnPage = () => {
-  uni.switchTab({ url: '/pages/column/index' });
+const goLeaderboard = () => {
+  uni.navigateTo({ url: '/pages/member/leaderboard' });
 };
 
 const showQuestionsToast = () => {
   uni.navigateTo({ url: '/pages/feed/my-questions' });
 };
 
-const goFeedPage = () => {
-  uni.switchTab({ url: '/pages/feed/index' });
+const isPcGuideVisible = ref(false);
+const pcWebUrl = 'https://wealth.planet.com';
+
+const openPcGuide = () => {
+  isPcGuideVisible.value = true;
+};
+
+const copyPcUrl = () => {
+  uni.setClipboardData({
+    data: pcWebUrl,
+    success: () => {
+      uni.showToast({ title: '网址已复制', icon: 'success' });
+      isPcGuideVisible.value = false;
+    },
+    fail: () => {
+      if (typeof navigator !== 'undefined' && navigator.clipboard) {
+        navigator.clipboard.writeText(pcWebUrl).then(() => {
+          uni.showToast({ title: '网址已复制', icon: 'success' });
+          isPcGuideVisible.value = false;
+        });
+      }
+    }
+  });
 };
 
 const handleSettings = () => {
@@ -885,6 +951,63 @@ onMounted(() => {
   line-height: 1.2;
 }
 
+/* 星友活跃榜极简轻量单行卡 */
+.lb-entry-card {
+  padding: 14px 18px;
+}
+
+.lb-entry-left {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.lb-entry-title {
+  font-size: 15px;
+  font-weight: 500;
+  color: #1f2329;
+  letter-spacing: -0.1px;
+}
+
+.lb-entry-sub {
+  font-size: 11.5px;
+  color: #8a919f;
+  font-variant-numeric: tabular-nums;
+}
+
+.lb-entry-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.lb-avatar-stack {
+  display: flex;
+  align-items: center;
+}
+
+.lb-stack-avatar {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  border: 2px solid #ffffff;
+  margin-left: -8px;
+  background-color: #f1f5f9;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.08);
+
+  &:first-child {
+    margin-left: 0;
+  }
+
+  &.is-first {
+    border-color: #e6c67c;
+    position: relative;
+    z-index: 3;
+  }
+}
+
 .cell-divider {
   height: 0.5px;
   background-color: #f2f3f5;
@@ -1175,6 +1298,90 @@ onMounted(() => {
 
 .edit-btn-save-text {
   font-size: 13.5px;
+  font-weight: 600;
+  color: #ffffff;
+}
+
+.cell-hint-txt {
+  font-size: 12px;
+  color: #8a919f;
+}
+
+.pc-guide-overlay {
+  z-index: 1050;
+  justify-content: center;
+}
+
+@media screen and (min-width: 641px) {
+  .pc-guide-overlay {
+    left: 50%;
+    right: auto;
+    width: 420px;
+    transform: translateX(-50%);
+  }
+}
+
+.pc-guide-sheet {
+  max-width: 420px;
+}
+
+.pc-guide-body {
+  padding: 16px 0 18px 0;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.pc-guide-desc {
+  font-size: 13.5px;
+  line-height: 1.6;
+  color: #475569;
+}
+
+.pc-url-box {
+  padding: 11px 14px;
+  border-radius: 8px;
+  background-color: #ecfdf5;
+  border: 0.5px solid rgba(16, 185, 129, 0.35);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+
+  &:active {
+    background-color: #d1fae5;
+  }
+}
+
+.pc-url-txt {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: #059669;
+  letter-spacing: 0.1px;
+  user-select: all;
+}
+
+.pc-guide-footer {
+  padding-top: 2px;
+}
+
+.pc-copy-btn {
+  height: 44px;
+  border-radius: 8px;
+  background-color: #059669;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: opacity 0.15s ease;
+
+  &:active {
+    opacity: 0.88;
+  }
+}
+
+.pc-copy-btn-txt {
+  font-size: 14px;
   font-weight: 600;
   color: #ffffff;
 }

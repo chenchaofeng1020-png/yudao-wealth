@@ -13,7 +13,13 @@
             <view class="name-line">
               <text class="author-name">{{ currentPost.author.name }}</text>
             </view>
-            <text class="post-time">{{ currentPost.createdAt }}</text>
+            <view class="post-time-row">
+              <text class="post-time">{{ currentPost.createdAt }}</text>
+              <template v-if="canViewReadCount">
+                <text class="post-time-dot">·</text>
+                <text class="post-read-count">{{ getPostReadCount(currentPost) }}人阅读</text>
+              </template>
+            </view>
           </view>
         </view>
 
@@ -305,7 +311,7 @@
 <script setup>
 import { ref, computed, nextTick } from 'vue';
 import { onLoad, onReady } from '@dcloudio/uni-app';
-import { appState, actions, isVipOrAbove } from '../../store/community.js';
+import { appState, actions, isVipOrAbove, canViewReadCount, getPostReadCount } from '../../store/community.js';
 import FileTypeIcon from '../../components/FileTypeIcon.vue';
 import VipJoinModal from '../../components/VipJoinModal.vue';
 import PostShareModal from '../../components/PostShareModal.vue';
@@ -578,9 +584,26 @@ const handleOpenVipModal = () => {
   border-radius: 4px;
 }
 
+.post-time-row {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
 .post-time {
   font-size: 11.5px;
   color: #94a3b8;
+}
+
+.post-time-dot {
+  font-size: 11.5px;
+  color: #cbd5e1;
+}
+
+.post-read-count {
+  font-size: 11.5px;
+  color: #94a3b8;
+  font-variant-numeric: tabular-nums;
 }
 
 /* 2. 问答横条 */

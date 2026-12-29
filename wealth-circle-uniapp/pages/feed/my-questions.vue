@@ -10,7 +10,7 @@
           <polyline points="15 18 9 12 15 6"></polyline>
         </svg>
       </view>
-      <text class="header-title">会员提问</text>
+      <text class="header-title">提问记录</text>
       <view class="header-right-placeholder"></view>
     </view>
 

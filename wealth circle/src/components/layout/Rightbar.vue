@@ -1,6 +1,6 @@
 <template>
   <aside class="rightbar-container" ref="rightbarRef">
-    <!-- Card 1: Circle Profile Card (from Screenshot 2) -->
+    <!-- Card 1: Circle Profile Card -->
     <div class="widget-card circle-profile-card">
       <div class="circle-banner-container">
         <img :src="circleBanner" class="circle-banner-img" alt="财不外露" />
@@ -17,109 +17,117 @@
         <button class="btn-expand-intro" @click="isIntroExpanded = !isIntroExpanded">
           {{ isIntroExpanded ? '收起' : '展开' }}
         </button>
-
-        <!-- Community Members Entrance (查看星球成员入口) -->
-        <div 
-          class="circle-members-entry" 
-          @click="actions.openMembersModal" 
-          title="点击查看星球全部成员名录"
-        >
-          <div class="members-entry-left">
-            <div class="avatar-stack">
-              <img :src="avatarRich" class="stack-avatar" alt="Rich" />
-              <img :src="avatarJohn" class="stack-avatar" alt="John" />
-              <img :src="avatarJerry" class="stack-avatar" alt="Jerry" />
-              <img :src="avatarMark" class="stack-avatar" alt="Mark" />
-            </div>
-          </div>
-          <div class="members-entry-right">
-            <div class="members-count-desc">
-              <span class="count-bold">14,280</span>
-              <span class="count-unit">位星友</span>
-            </div>
-            <svg class="entry-arrow-icon" viewBox="0 0 20 20" fill="currentColor">
-              <path fill-rule="evenodd" d="M7.21 14.77a.75.75 0 01.02-1.06L11.168 10 7.23 6.29a.75.75 0 111.04-1.08l4.5 4.25a.75.75 0 010 1.08l-4.5 4.25a.75.75 0 01-1.06-.02z" clip-rule="evenodd" />
-            </svg>
-          </div>
-        </div>
       </div>
     </div>
 
-    <!-- Card 2: Ask Them Q&A Card (from Screenshot 2) -->
+    <!-- Card 2: Ask Experts Card -->
     <div class="widget-card ask-experts-card">
       <div class="ask-header">
         <div class="ask-title">向他们提问</div>
-        <div class="ask-subtitle">星主&合伙人 7 位，嘉宾 2 位</div>
+        <div class="ask-subtitle">{{ expertsSubtitle }}</div>
       </div>
       <div class="ask-divider"></div>
 
       <div class="experts-list">
-        <!-- Expert 1: Rich -->
-        <div class="expert-item">
-          <img :src="avatarRich" class="expert-avatar" alt="Rich" />
-          <div class="expert-info">
-            <div class="expert-name">Rich</div>
-            <div class="expert-desc">金融公司高管，10 ...</div>
+        <div
+          v-for="expert in featuredExperts"
+          :key="expert.name"
+          class="expert-item"
+        >
+          <img
+            :src="expert.avatar"
+            class="expert-avatar"
+            :alt="expert.name"
+            @click="actions.openUserProfile(expert.name)"
+          />
+          <div class="expert-info" @click="actions.openUserProfile(expert.name)">
+            <div class="expert-name">{{ expert.name }}</div>
+            <div class="expert-desc">{{ expert.desc }}</div>
           </div>
-          <button class="btn-ask-circle" title="向 Rich 提问" @click="handleAsk('Rich', avatarRich)">
-            问
-          </button>
-        </div>
-
-        <!-- Expert 2: John -->
-        <div class="expert-item">
-          <img :src="avatarJohn" class="expert-avatar" alt="John" />
-          <div class="expert-info">
-            <div class="expert-name">John</div>
-            <div class="expert-desc">国际证券特约员、...</div>
-          </div>
-          <button class="btn-ask-circle" title="向 John 提问" @click="handleAsk('John', avatarJohn)">
-            问
-          </button>
-        </div>
-
-        <!-- Expert 3: Jerry -->
-        <div class="expert-item">
-          <img :src="avatarJerry" class="expert-avatar" alt="Jerry" />
-          <div class="expert-info">
-            <div class="expert-name">Jerry</div>
-            <div class="expert-desc">理财规划导师、投...</div>
-          </div>
-          <button class="btn-ask-circle" title="向 Jerry 提问" @click="handleAsk('Jerry', avatarJerry)">
+          <button
+            class="btn-ask-circle"
+            :title="`向 ${expert.name} 提问`"
+            @click="handleAsk(expert.name, expert.avatar)"
+          >
             问
           </button>
         </div>
       </div>
 
       <div class="ask-footer">
-        <button class="btn-more-experts" @click="actions.openMembersModal">
-          查看更多 &gt;
+        <button
+          class="btn-more-experts"
+          @click="actions.openExpertsModal()"
+        >
+          全部 {{ expertsCount }} 位专家 &gt;
         </button>
       </div>
     </div>
 
-    <!-- Featured Columns Titles Card -->
-    <div class="widget-card featured-columns-widget">
+    <!-- Card 3: 星友活跃榜（全浅色黑金极简排版） -->
+    <div class="widget-card leaderboard-widget">
       <div class="widget-title-row">
-        <h4 class="widget-title">精选专栏</h4>
-        <span class="widget-action" @click="actions.setCurrentView('column')">查看更多</span>
-      </div>
-      <div class="columns-header-divider"></div>
-
-      <div class="column-title-list">
-        <template v-for="(col, index) in appState.columns.slice(0, 10)" :key="col.id">
-          <div 
-            class="column-title-item"
-            @click="handleColumnClick(col)"
-            :title="`前往专栏：${col.title}`"
+        <h4 class="widget-title">星友活跃榜</h4>
+        <div class="period-text-switch" role="tablist">
+          <button
+            :class="['period-text-btn', { active: boardPeriod === 'week' }]"
+            @click="boardPeriod = 'week'"
           >
-            <span :class="['col-index-tag', `rank-${index + 1}`]">{{ String(index + 1).padStart(2, '0') }}</span>
-            <div class="col-title-text">{{ col.title }}</div>
-            <svg class="col-arrow-icon" viewBox="0 0 20 20" fill="currentColor">
-              <path fill-rule="evenodd" d="M7.21 14.77a.75.75 0 01.02-1.06L11.168 10 7.23 6.29a.75.75 0 111.04-1.08l4.5 4.25a.75.75 0 010 1.08l-4.5 4.25a.75.75 0 01-1.06-.02z" clip-rule="evenodd" />
-            </svg>
+            近7天
+          </button>
+          <span class="period-sep">/</span>
+          <button
+            :class="['period-text-btn', { active: boardPeriod === 'total' }]"
+            @click="boardPeriod = 'total'"
+          >
+            总榜
+          </button>
+        </div>
+      </div>
+      <div class="leaderboard-divider"></div>
+
+      <div class="leaderboard-list">
+        <div
+          v-for="item in topFiveMembers"
+          :key="item.id"
+          :class="['lb-row', { 'is-me': item.name === appState.user.name }]"
+          @click="actions.openUserProfile(item.name)"
+        >
+          <span :class="['lb-rank-num', `rank-${item.rank}`]">{{ item.rank }}</span>
+          <img
+            :src="item.avatar"
+            :class="['lb-avatar', { 'is-first': item.rank === 1 }]"
+            :alt="item.name"
+          />
+          <div class="lb-name-wrap">
+            <span class="lb-name">{{ item.name }}</span>
+            <span v-if="item.name === appState.user.name" class="lb-me-tag">我</span>
           </div>
-          <div v-if="index < appState.columns.length - 1" class="column-item-divider"></div>
+          <span class="lb-score">{{ item.score }}</span>
+        </div>
+      </div>
+
+      <div class="lb-footer">
+        <template v-if="myRankInfo.eligible && (!myRankInfo.rank || myRankInfo.rank > 5)">
+          <div class="lb-my-summary">
+            <span class="my-tag">我</span>
+            <span class="my-rank-val">{{ myRankInfo.rank ? `第 ${myRankInfo.rank} 名` : '未上榜' }}</span>
+            <span class="my-score-val">{{ myRankInfo.score }}</span>
+          </div>
+          <button
+            class="btn-full-board"
+            @click="actions.openMembersModal({ view: 'leaderboard', period: boardPeriod })"
+          >
+            完整榜 &gt;
+          </button>
+        </template>
+        <template v-else>
+          <button
+            class="btn-full-board btn-full-board-wide"
+            @click="actions.openMembersModal({ view: 'leaderboard', period: boardPeriod })"
+          >
+            查看完整榜单 &gt;
+          </button>
         </template>
       </div>
     </div>
@@ -127,16 +135,23 @@
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted } from 'vue';
-import { appState, actions } from '@/stores/community';
+import { ref, computed, onMounted } from 'vue';
+import {
+  appState,
+  actions,
+  getActivityLeaderboard,
+  getCurrentUserRankInfo,
+  isExpertRole,
+  type LeaderboardPeriod,
+} from '@/stores/community';
 import circleBanner from '@/assets/circle_banner.png';
 import avatarRich from '@/assets/avatar_rich.png';
 import avatarJohn from '@/assets/avatar_john.png';
 import avatarJerry from '@/assets/avatar_jerry.png';
-import avatarMark from '@/assets/avatar_mark.png';
 
 const rightbarRef = ref<HTMLElement | null>(null);
 const isIntroExpanded = ref(false);
+const boardPeriod = ref<LeaderboardPeriod>('week');
 
 onMounted(() => {
   if (rightbarRef.value) {
@@ -144,22 +159,32 @@ onMounted(() => {
   }
 });
 
+const featuredExperts = [
+  { name: 'Rich', avatar: avatarRich, desc: '金融公司高管，10 年全球对冲基金经验' },
+  { name: 'John', avatar: avatarJohn, desc: '国际证券特约员、海外宽基研究' },
+  { name: 'Jerry', avatar: avatarJerry, desc: '理财规划导师、家庭资产配置顾问' },
+];
+
+const expertsCount = computed(() =>
+  appState.members.filter(m => isExpertRole(m.role)).length
+);
+
+const expertsSubtitle = computed(() => {
+  const coreCount = appState.members.filter(m => m.role === 'founder' || m.role === 'partner').length;
+  const guestCount = appState.members.filter(m => m.role === 'guest').length;
+  return `星主&合伙人 ${coreCount} 位，嘉宾 ${guestCount} 位`;
+});
+
+const topFiveMembers = computed(() => getActivityLeaderboard(boardPeriod.value).slice(0, 5));
+
+const myRankInfo = computed(() => getCurrentUserRankInfo(boardPeriod.value));
+
 const handleAsk = (expertName: string, expertAvatar?: string) => {
   if (appState.user.role === 'guest') {
     actions.requireVip('开通会员后即可向合伙人/专享专家提问');
     return;
   }
   actions.openAskModal(expertName, expertAvatar);
-};
-
-const handleColumnClick = (col: any) => {
-  actions.setCurrentView('column');
-  actions.showToast(`已进入专栏：${col.title}`);
-};
-
-const quickFilterTag = (tag: string) => {
-  actions.setCurrentView('feed');
-  actions.showToast(`已筛选相关标的/话题：${tag}`);
 };
 </script>
 
@@ -172,7 +197,6 @@ const quickFilterTag = (tag: string) => {
   height: 100%;
   overflow-y: auto;
   overscroll-behavior-y: contain;
-  /* 独立灰色底：作为 main 外的独立列，灰面贴齐顶栏下缘与主体右缘 */
   background-color: #f1f5f9;
   padding: 12px 12px 32px 12px;
   user-select: none;
@@ -217,7 +241,7 @@ const quickFilterTag = (tag: string) => {
   flex-shrink: 0;
 }
 
-/* Card 1: Circle Profile Card (Screenshot 2) */
+/* Card 1: Circle Profile Card */
 .circle-profile-card {
   padding: 0;
   overflow: hidden;
@@ -274,7 +298,6 @@ const quickFilterTag = (tag: string) => {
   margin-bottom: 6px;
 }
 
-/* 收起状态：按宽度自适应截断到 3 行，省略号位置随卡片宽度自动变化 */
 .circle-intro-text.collapsed {
   display: -webkit-box;
   -webkit-box-orient: vertical;
@@ -294,86 +317,7 @@ const quickFilterTag = (tag: string) => {
   text-decoration: underline;
 }
 
-/* Community Members Entrance */
-.circle-members-entry {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-top: 12px;
-  padding: 8px 10px;
-  background: #f8fafc;
-  border: 1px solid #eaedf1;
-  border-radius: 8px;
-  cursor: pointer;
-  transition: all var(--transition-fast);
-}
-
-.circle-members-entry:hover {
-  background: #ffffff;
-  border-color: var(--brand-green);
-  box-shadow: 0 2px 6px rgba(16, 185, 129, 0.08);
-}
-
-.members-entry-left {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.avatar-stack {
-  display: flex;
-  align-items: center;
-}
-
-.stack-avatar {
-  width: 24px;
-  height: 24px;
-  border-radius: 50%;
-  border: 1.5px solid #ffffff;
-  object-fit: cover;
-  margin-left: -7px;
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.1);
-}
-
-.stack-avatar:first-child {
-  margin-left: 0;
-}
-
-.members-count-desc {
-  display: flex;
-  align-items: baseline;
-  gap: 2px;
-}
-
-.count-bold {
-  font-size: 13px;
-  font-weight: 800;
-  color: var(--primary-navy);
-}
-
-.count-unit {
-  font-size: 11px;
-  color: #64748b;
-}
-
-.members-entry-right {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-}
-
-.entry-arrow-icon {
-  width: 14px;
-  height: 14px;
-  color: var(--brand-green);
-  transition: transform var(--transition-fast);
-}
-
-.circle-members-entry:hover .entry-arrow-icon {
-  transform: translateX(2px);
-}
-
-/* Card 2: Ask Experts Card (Screenshot 2) */
+/* Card 2: Ask Experts Card */
 .ask-experts-card {
   padding: 18px 20px;
 }
@@ -422,17 +366,24 @@ const quickFilterTag = (tag: string) => {
   border-radius: 50%;
   object-fit: cover;
   flex-shrink: 0;
+  cursor: pointer;
 }
 
 .expert-info {
   flex: 1;
   min-width: 0;
+  cursor: pointer;
 }
 
 .expert-name {
   font-size: 14px;
   font-weight: 800;
   color: var(--primary-navy);
+  transition: color var(--transition-fast);
+}
+
+.expert-info:hover .expert-name {
+  color: var(--brand-green-hover);
 }
 
 .expert-desc {
@@ -464,7 +415,7 @@ const quickFilterTag = (tag: string) => {
   background: var(--brand-green-light);
   border-color: var(--brand-green-hover);
   color: var(--brand-green-hover);
-  transform: scale(1.08);
+  transform: scale(1.06);
 }
 
 .ask-footer {
@@ -484,294 +435,225 @@ const quickFilterTag = (tag: string) => {
   text-decoration: underline;
 }
 
-.founder-avatar {
-  width: 52px;
-  height: 52px;
-  border-radius: 50%;
-  border: 3px solid #ffffff;
-  object-fit: cover;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+/* Card 3: Editorial Light Leaderboard Card */
+.leaderboard-widget {
+  padding: 18px 20px 14px 20px;
 }
 
-.cert-check {
-  position: absolute;
-  bottom: 0;
-  right: 0;
-  width: 18px;
-  height: 18px;
-  background: var(--brand-green);
-  color: #ffffff;
-  border-radius: 50%;
-  font-size: 11px;
-  font-weight: bold;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  border: 2px solid #ffffff;
-}
-
-.circle-name {
-  font-size: 16px;
-  font-weight: 800;
-  color: var(--primary-navy);
-}
-
-.circle-tagline {
-  font-size: 12px;
-  color: var(--text-secondary);
-  margin-top: 4px;
-  line-height: 1.4;
-}
-
-.stats-grid {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  border-top: 1px solid var(--border-light);
-  background: #fcfdfe;
-}
-
-.stat-cell {
-  padding: 12px 6px;
-  text-align: center;
-}
-
-.stat-cell:not(:last-child) {
-  border-right: 1px solid var(--border-light);
-}
-
-.stat-val {
-  font-size: 15px;
-  font-weight: 800;
-  color: var(--primary-navy);
-}
-
-.stat-lbl {
-  font-size: 11px;
-  color: var(--text-muted);
-  margin-top: 2px;
-}
-
-/* VIP Card */
-.vip-privilege-card {
-  background: linear-gradient(145deg, #1e293b 0%, #0f172a 100%);
-  border: 1px solid rgba(245, 158, 11, 0.35);
-  color: #ffffff;
-  box-shadow: none;
-}
-
-.vip-card-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-}
-
-.vip-gold-title {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 14px;
-  font-weight: 800;
-  color: #fcd34d;
-}
-
-.gold-crown-icon {
-  font-size: 16px;
-}
-
-.vip-chip {
-  font-size: 10px;
-  font-weight: 700;
-  background: rgba(245, 158, 11, 0.2);
-  color: #fcd34d;
-  border: 1px solid rgba(245, 158, 11, 0.4);
-  padding: 1px 6px;
-  border-radius: 4px;
-}
-
-.vip-desc {
-  font-size: 12px;
-  color: #cbd5e1;
-  margin: 10px 0 12px 0;
-  line-height: 1.5;
-}
-
-.vip-privilege-list {
-  list-style: none;
-  display: flex;
-  flex-direction: column;
-  gap: 7px;
-  margin-bottom: 16px;
-}
-
-.vip-privilege-list li {
-  font-size: 12px;
-  color: #e2e8f0;
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.check-icon {
-  color: #f59e0b;
-  font-size: 12px;
-}
-
-.vip-pricing-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding-top: 12px;
-  border-top: 1px solid rgba(255, 255, 255, 0.1);
-}
-
-.price-block {
-  display: flex;
-  align-items: baseline;
-  gap: 3px;
-}
-
-.currency {
-  font-size: 14px;
-  color: #fcd34d;
-  font-weight: 700;
-}
-
-.amount {
-  font-size: 22px;
-  font-weight: 900;
-  color: #fcd34d;
-}
-
-.cycle {
-  font-size: 11px;
-  color: #94a3b8;
-}
-
-.original-price {
-  font-size: 11px;
-  color: #64748b;
-  text-decoration: line-through;
-  margin-left: 4px;
-}
-
-/* Featured Columns Titles */
 .widget-title-row {
   display: flex;
-  align-items: center;
+  align-items: baseline;
   justify-content: space-between;
   margin-bottom: 10px;
-}
-
-.columns-header-divider {
-  height: 1px;
-  background: var(--border-light);
-  margin-bottom: 10px;
-}
-
-.column-item-divider {
-  height: 1px;
-  background: #f1f5f9;
-  margin: 3px 6px;
 }
 
 .widget-title {
-  font-size: 14px;
+  font-size: 16px;
   font-weight: 800;
   color: var(--primary-navy);
 }
 
-.widget-action {
+.period-text-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.period-text-btn {
+  background: transparent;
+  border: none;
   font-size: 12px;
-  color: var(--brand-green);
+  font-weight: 500;
+  color: #94a3b8;
+  padding: 2px 0;
   cursor: pointer;
-  font-weight: 600;
   transition: color var(--transition-fast);
 }
 
-.widget-action:hover {
-  color: var(--brand-green-hover);
-  text-decoration: underline;
+.period-text-btn:hover {
+  color: var(--primary-navy);
 }
 
-.column-title-list {
+.period-text-btn.active {
+  color: var(--primary-navy);
+  font-weight: 700;
+}
+
+.period-sep {
+  font-size: 11px;
+  color: #cbd5e1;
+}
+
+.leaderboard-divider {
+  height: 1px;
+  background: rgba(15, 23, 42, 0.06);
+  margin-bottom: 6px;
+}
+
+.leaderboard-list {
   display: flex;
   flex-direction: column;
-  gap: 4px;
 }
 
-.column-title-item {
+.lb-row {
   display: flex;
   align-items: center;
   gap: 10px;
   padding: 8px 8px;
-  border-radius: var(--radius-md);
-  border: 1px solid transparent;
+  margin: 0 -8px;
+  border-radius: 7px;
   cursor: pointer;
-  transition: all var(--transition-fast);
+  transition: background var(--transition-fast);
 }
 
-.column-title-item:hover {
-  background: var(--bg-subtle);
-  border-color: #e2e8f0;
+.lb-row:hover {
+  background: #f8fafc;
 }
 
-.column-title-item:hover .col-title-text {
-  color: var(--brand-green-hover);
+.lb-row.is-me {
+  background: #f3f6fb;
 }
 
-.column-title-item:hover .col-arrow-icon {
-  color: var(--brand-green-hover);
-  transform: translateX(2px);
-}
-
-.col-index-tag {
-  width: 22px;
-  height: 22px;
-  border-radius: 6px;
-  background: #f1f5f9;
-  color: #64748b;
-  font-size: 11px;
-  font-weight: 800;
-  display: flex;
-  align-items: center;
-  justify-content: center;
+.lb-rank-num {
+  width: 18px;
+  font-size: 13px;
+  font-weight: 700;
+  color: #94a3b8;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
   flex-shrink: 0;
 }
 
-.col-index-tag.rank-1 {
-  background: #ecfdf5;
-  color: #059669;
+.lb-rank-num.rank-1 {
+  color: #b47b19;
+  font-weight: 800;
 }
 
-.col-index-tag.rank-2 {
-  background: #eff6ff;
-  color: #2563eb;
+.lb-rank-num.rank-2 {
+  color: #475569;
+  font-weight: 800;
 }
 
-.col-index-tag.rank-3 {
-  background: #fef3c7;
-  color: #d97706;
+.lb-rank-num.rank-3 {
+  color: #9a5b32;
+  font-weight: 800;
 }
 
-.col-title-text {
+.lb-avatar {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  object-fit: cover;
+  border: 1px solid rgba(15, 23, 42, 0.08);
+  flex-shrink: 0;
+}
+
+.lb-avatar.is-first {
+  padding: 1.5px;
+  background: #ffffff;
+  border: 1.5px solid #d4a446;
+}
+
+.lb-name-wrap {
   flex: 1;
   min-width: 0;
-  font-size: 13px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.lb-name {
+  font-size: 13.5px;
   font-weight: 600;
   color: var(--primary-navy);
-  line-height: 1.4;
-  margin: 0;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  transition: color var(--transition-fast);
 }
 
-.col-arrow-icon {
-  width: 14px;
-  height: 14px;
-  color: #94a3b8;
+.lb-row:hover .lb-name {
+  color: var(--brand-green-hover);
+}
+
+.lb-me-tag {
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1;
+  padding: 2.5px 5px;
+  border-radius: 4px;
+  background: #0f172a;
+  color: #ffffff;
   flex-shrink: 0;
-  transition: all var(--transition-fast);
+}
+
+.lb-score {
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--primary-navy);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+  flex-shrink: 0;
+}
+
+.lb-footer {
+  margin-top: 8px;
+  padding-top: 10px;
+  border-top: 1px solid rgba(15, 23, 42, 0.06);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.lb-my-summary {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.my-tag {
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1;
+  background: #0f172a;
+  color: #ffffff;
+  padding: 2.5px 5px;
+  border-radius: 4px;
+  flex-shrink: 0;
+}
+
+.my-rank-val {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--primary-navy);
+  white-space: nowrap;
+}
+
+.my-score-val {
+  font-size: 12px;
+  font-weight: 600;
+  color: #64748b;
+  font-variant-numeric: tabular-nums;
+}
+
+.btn-full-board {
+  background: transparent;
+  border: none;
+  color: var(--brand-green);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  padding: 0;
+  white-space: nowrap;
+}
+
+.btn-full-board:hover {
+  text-decoration: underline;
+}
+
+.btn-full-board-wide {
+  width: 100%;
+  text-align: left;
 }
 </style>

@@ -283,8 +283,10 @@
 
     <!-- ==================== 2. 下方独立滚动内容区（标题条滚出后，Tabs 在视频区下方吸顶） ==================== -->
     <scroll-view v-if="!isFullscreen" class="live-scroll-area" scroll-y="true">
-      <!-- 讲师与标题紧凑信息条 -->
+      <!-- 标题与讲师紧凑信息条（标题在上、主讲人在下） -->
       <view class="live-meta-header">
+        <text class="live-headline">{{ liveItem.title }}</text>
+
         <view class="meta-top-row">
           <view class="host-row">
             <image :src="liveItem.creatorAvatar" class="host-avatar" mode="aspectFill" />
@@ -313,8 +315,6 @@
             <text class="upcoming-tag-txt">{{ liveItem.columnTag }}</text>
           </view>
         </view>
-
-        <text class="live-headline">{{ liveItem.title }}</text>
 
         <view v-if="isFinished" class="replay-sub-meta num-tabular">
           <text>{{ liveItem.scheduledStartTime.split(' ')[0] }} 录制</text>
@@ -1502,7 +1502,6 @@ page {
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  margin-bottom: 8px;
 }
 
 .host-row {
@@ -1607,10 +1606,11 @@ page {
   line-height: 1.38;
   letter-spacing: -0.2px;
   display: block;
+  margin-bottom: 10px;
 }
 
 .replay-sub-meta {
-  margin-top: 6px;
+  margin-top: 8px;
   display: flex;
   align-items: center;
   gap: 5px;

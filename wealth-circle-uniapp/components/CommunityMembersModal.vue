@@ -1,66 +1,65 @@
 <template>
   <view v-if="appState.isMembersModalVisible" class="members-modal-backdrop" @tap.self="close">
-    <view class="members-sheet">
-      <!-- 顶部标题 -->
-      <view class="sheet-head">
-        <text class="sheet-title">星球成员</text>
-        <view class="btn-sheet-close" @tap="close">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
-            <line x1="18" y1="6" x2="6" y2="18"></line>
-            <line x1="6" y1="6" x2="18" y2="18"></line>
-          </svg>
+    <view class="members-sheet" @tap.stop>
+      <view class="sheet-header-surface">
+        <view class="sheet-handle"></view>
+        <view class="sheet-head">
+          <view class="sheet-title-row">
+            <text class="sheet-title">向他们提问</text>
+            <text class="sheet-count num-tabular">{{ expertList.length }} 位专家</text>
+          </view>
+          <view class="btn-sheet-close" @tap="close">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+              <line x1="18" y1="6" x2="6" y2="18"></line>
+              <line x1="6" y1="6" x2="18" y2="18"></line>
+            </svg>
+          </view>
         </view>
       </view>
 
-      <!-- 角色分类筛选（随列表滚动） -->
-      <scroll-view class="role-tabs-scroll" scroll-x="true" :show-scrollbar="false">
-        <view class="role-tabs-row">
-          <view
-            v-for="tab in filterTabs"
-            :key="tab.key"
-            class="role-tab-btn"
-            :class="{ active: currentTab === tab.key }"
-            @tap="currentTab = tab.key"
-          >
-            <text>{{ tab.label }}</text>
-            <text class="tab-count">{{ tab.count }}</text>
-          </view>
-        </view>
-      </scroll-view>
-
-      <!-- 成员列表滚动区 -->
+      <!-- 可提问专家名片墙（全员统一卡片风格） -->
       <scroll-view class="members-scroll-list" scroll-y="true">
-        <view v-if="filteredList.length" class="members-grid">
+        <view v-if="expertList.length" class="experts-showcase-body">
           <view
-            v-for="m in filteredList"
+            v-for="m in expertList"
             :key="m.id"
-            class="member-card-item"
+            class="expert-dossier-card"
+            @tap="goProfile(m)"
           >
-            <image :src="m.avatar" class="m-avatar" mode="aspectFill" />
-            <view class="m-info-col">
-              <view class="m-name-line">
-                <text class="m-name">{{ m.name }}</text>
-                <text class="m-role-chip" :class="'chip-' + m.role">
-                  {{ getRoleLabel(m.role) }}
+            <view class="dossier-top">
+              <image :src="m.avatar" class="dossier-avatar" mode="aspectFill" />
+              <view class="dossier-identity">
+                <view class="m-name-line">
+                  <text class="dossier-name">{{ m.name }}</text>
+                  <text class="expert-role-tag" :class="'is-' + m.role">
+                    {{ getRoleLabel(m.role) }}
+                  </text>
+                </view>
+                <text v-if="formatExpertTitle(m)" class="dossier-title">
+                  {{ formatExpertTitle(m) }}
                 </text>
               </view>
-              <text v-if="isExpert(m)" class="m-title-text">{{ m.roleTitle }}</text>
-              <text v-if="isExpert(m)" class="m-bio-text">{{ m.bio }}</text>
             </view>
-            <view class="m-action-col">
-              <text class="m-days-text">已同行 {{ m.joinedDays }}</text>
-              <view v-if="isExpert(m)" class="btn-ask-member" @tap.stop="handleAsk(m)">
+
+            <text v-if="m.bio" class="dossier-bio">{{ m.bio }}</text>
+
+            <view class="dossier-footer">
+              <view class="topic-tags-row">
+                <text
+                  v-for="tag in getExpertTopics(m)"
+                  :key="tag"
+                  class="topic-chip"
+                >{{ tag }}</text>
+              </view>
+              <view class="btn-ask-soft" @tap.stop="handleAsk(m)">
                 向TA提问
               </view>
             </view>
           </view>
         </view>
 
-        <!-- 空状态 -->
         <view v-else class="empty-members-state">
-          <text class="empty-icon-text">🔍</text>
-          <text class="empty-main-hint">未找到匹配的星球成员</text>
-          <text class="empty-sub-hint">当前分类下暂无成员，可切换上方筛选标签查看</text>
+          <text class="empty-main-hint">暂无可提问对象</text>
         </view>
       </scroll-view>
     </view>
@@ -68,59 +67,65 @@
 </template>
 
 <script setup>
-import { ref, computed } from 'vue';
+import { computed } from 'vue';
 import { appState, actions } from '../store/community.js';
-
-const currentTab = ref('all');
-
-const filterTabs = computed(() => {
-  const members = appState.members;
-  return [
-    { key: 'all', label: '全部星友', count: members.length },
-    { key: 'founder', label: '星主', count: members.filter(m => m.role === 'founder').length },
-    { key: 'partner', label: '合伙人', count: members.filter(m => m.role === 'partner').length },
-    { key: 'guest', label: '嘉宾', count: members.filter(m => m.role === 'guest').length },
-    { key: 'vip', label: '会员', count: members.filter(m => m.role === 'vip').length },
-    { key: 'member', label: '星友', count: members.filter(m => m.role === 'member').length }
-  ];
-});
 
 const isExpert = (m) => ['founder', 'partner', 'guest'].includes(m.role);
 
-const filteredList = computed(() => {
-  let list = appState.members;
-  if (currentTab.value !== 'all') {
-    list = list.filter(m => m.role === currentTab.value);
-  }
-  // 排序：星主 > 合伙人 > 嘉宾 优先，其余按同行天数倒序
-  const roleOrder = { founder: 0, partner: 1, guest: 2 };
-  return [...list].sort((a, b) => {
-    const ra = roleOrder[a.role] ?? 3;
-    const rb = roleOrder[b.role] ?? 3;
-    if (ra !== rb) return ra - rb;
-    return parseDays(b.joinedDays) - parseDays(a.joinedDays);
-  });
-});
+const formatExpertTitle = (m) => {
+  const raw = (m && m.roleTitle) || '';
+  return raw.replace(/^(星主|核心合伙人|合伙人|特邀专家|嘉宾)\s*[·/|]\s*/, '').trim();
+};
 
 const parseDays = (text) => parseInt(String(text || '').replace(/[^\d]/g, ''), 10) || 0;
+
+const expertList = computed(() => {
+  const roleOrder = { founder: 0, partner: 1, guest: 2 };
+  return (appState.members || [])
+    .filter(m => isExpert(m))
+    .sort((a, b) => {
+      const ra = roleOrder[a.role] ?? 3;
+      const rb = roleOrder[b.role] ?? 3;
+      if (ra !== rb) return ra - rb;
+      return parseDays(b.joinedDays) - parseDays(a.joinedDays);
+    });
+});
+
+const expertTopicsMap = {
+  'm-founder': ['全天候配置', '宏观周期'],
+  'm-rich': ['大宗衍生品', '跨市场套利'],
+  'm-john': ['海外宽基', 'QDII套利'],
+  'm-jerry': ['资产配置', '家庭现金流'],
+  'm-ruoqi': ['先进封装', 'AI产业链']
+};
+
+const getExpertTopics = (m) => {
+  if (m && expertTopicsMap[m.id]) return expertTopicsMap[m.id];
+  if (m && m.role === 'founder') return ['大类资产', '宏观策略'];
+  if (m && m.role === 'partner') return ['资产配置', '组合实战'];
+  return ['深度投研', '专题答疑'];
+};
 
 const getRoleLabel = (role) => {
   const map = {
     founder: '星主',
     partner: '合伙人',
-    guest: '嘉宾',
-    vip: '会员',
-    member: '星友'
+    guest: '嘉宾'
   };
-  return map[role] || '星友';
+  return map[role] || '专家';
 };
 
 const close = () => {
   appState.isMembersModalVisible = false;
 };
 
+const goProfile = (member) => {
+  appState.isMembersModalVisible = false;
+  uni.navigateTo({ url: `/pages/member/profile?name=${encodeURIComponent(member.name)}` });
+};
+
 const handleAsk = (member) => {
-  if (actions.checkVipPermission('向星友与专家提问为会员专享，开通会员立即向专家提问')) {
+  if (actions.checkVipPermission('向星主与嘉宾提问为会员专享，开通会员立即向专家提问')) {
     appState.isMembersModalVisible = false;
     uni.navigateTo({ url: `/pages/feed/publish?mode=question&target=${encodeURIComponent(member.name)}` });
   }
@@ -131,223 +136,251 @@ const handleAsk = (member) => {
 .members-modal-backdrop {
   position: fixed;
   inset: 0;
-  background-color: rgba(15, 23, 42, 0.6);
-  z-index: 999;
+  background-color: rgba(15, 23, 42, 0.48);
+  z-index: 1050;
   display: flex;
   flex-direction: column;
   justify-content: flex-end;
+  align-items: center;
+}
+
+@media screen and (min-width: 641px) {
+  .members-modal-backdrop {
+    left: 50%;
+    right: auto;
+    width: 420px;
+    transform: translateX(-50%);
+  }
 }
 
 .members-sheet {
-  background: #ffffff;
-  border-top-left-radius: 20px;
-  border-top-right-radius: 20px;
-  padding: 16px 16px calc(16px + env(safe-area-inset-bottom));
-  max-height: 85vh;
+  width: 100%;
+  max-width: 420px;
+  background: #f6f7f9;
+  border-top-left-radius: 16px;
+  border-top-right-radius: 16px;
+  max-height: 84vh;
   display: flex;
   flex-direction: column;
+  overflow: hidden;
+  box-sizing: border-box;
+}
+
+.sheet-header-surface {
+  background: #ffffff;
+  padding: 10px 16px 12px;
+  border-bottom: 0.5px solid rgba(15, 23, 42, 0.06);
+  flex-shrink: 0;
+}
+
+.sheet-handle {
+  width: 36px;
+  height: 4px;
+  border-radius: 99px;
+  background: rgba(15, 23, 42, 0.14);
+  margin: 0 auto 10px;
 }
 
 .sheet-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  margin-bottom: 12px;
+}
+
+.sheet-title-row {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
 }
 
 .sheet-title {
-  font-size: 17px;
+  font-size: 16.5px;
   font-weight: 800;
   color: #0f172a;
 }
 
+.sheet-count {
+  font-size: 12px;
+  font-weight: 600;
+  color: #64748b;
+}
+
+.num-tabular {
+  font-variant-numeric: tabular-nums;
+}
+
 .btn-sheet-close {
-  width: 28px;
-  height: 28px;
-  border-radius: 8px;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: #f1f5f9;
   display: flex;
   align-items: center;
   justify-content: center;
-  color: #94a3b8;
-}
-
-/* 角色分类筛选 */
-.role-tabs-scroll {
-  flex-shrink: 0;
-  white-space: nowrap;
-  margin-bottom: 12px;
-}
-
-.role-tabs-row {
-  display: flex;
-  gap: 8px;
-}
-
-.role-tab-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  flex-shrink: 0;
-  font-size: 12.5px;
-  font-weight: 600;
-  color: #475569;
-  padding: 5px 12px;
-  border-radius: 20px;
-  border: 1px solid #e2e8f0;
-  background: #ffffff;
-
-  &.active {
-    background: #10b981;
-    border-color: #10b981;
-    color: #ffffff;
-
-    .tab-count {
-      background: rgba(255, 255, 255, 0.2);
-      color: #ffffff;
-    }
-  }
-}
-
-.tab-count {
-  font-size: 11px;
-  font-weight: 700;
-  background: #f1f5f9;
   color: #64748b;
-  padding: 1px 6px;
-  border-radius: 10px;
+  cursor: pointer;
 }
 
-/* 成员列表 */
+/* 可提问专家名片墙 */
 .members-scroll-list {
   flex: 1;
-  overflow-y: auto;
-  max-height: 58vh;
+  min-height: 220px;
+  max-height: calc(84vh - 64px);
 }
 
-.members-grid {
+.experts-showcase-body {
+  padding: 12px 14px calc(20px + env(safe-area-inset-bottom));
   display: flex;
   flex-direction: column;
   gap: 10px;
 }
 
-.member-card-item {
+/* 专家名片（全员统一） */
+.expert-dossier-card {
+  background: #ffffff;
+  border: 0.5px solid rgba(15, 23, 42, 0.07);
+  border-radius: 8px;
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  cursor: pointer;
+}
+
+.dossier-top {
   display: flex;
   align-items: center;
-  gap: 12px;
-  padding: 12px 14px;
-  border: 1px solid #eaedf1;
-  border-radius: 8px;
-  background: #ffffff;
+  gap: 11px;
 }
 
-.m-avatar {
-  width: 46px;
-  height: 46px;
+.dossier-avatar {
+  width: 44px;
+  height: 44px;
   border-radius: 50%;
-  border: 1.5px solid #e2e8f0;
+  border: 1px solid rgba(15, 23, 42, 0.08);
   flex-shrink: 0;
+  background: #f1f5f9;
 }
 
-.m-info-col {
+.dossier-identity {
   flex: 1;
+  min-width: 0;
   display: flex;
   flex-direction: column;
   gap: 3px;
-  min-width: 0;
 }
 
 .m-name-line {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
 }
 
-.m-name {
-  font-size: 14px;
+.dossier-name {
+  font-size: 14.5px;
   font-weight: 700;
   color: #0f172a;
 }
 
-.m-role-chip {
+.dossier-title {
+  font-size: 12px;
+  font-weight: 500;
+  color: #64748b;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.dossier-bio {
+  font-size: 12.5px;
+  line-height: 1.58;
+  color: #475569;
+}
+
+.dossier-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-top: 9px;
+  border-top: 0.5px solid #f1f5f9;
+}
+
+/* 角色标签（对齐 PC 端） */
+.expert-role-tag {
   font-size: 10px;
   font-weight: 600;
   line-height: 1;
-  padding: 2px 5px;
+  padding: 2.5px 6px;
   border-radius: 4px;
-
-  /* 与信息流角色徽章 (c-role-badge) 同一套配色 */
-  &.chip-founder { background: #fff7ed; color: #ea580c; border: 0.5px solid #fdba74; }
-  &.chip-partner { background: #fff7ed; color: #ea580c; border: 0.5px solid #fdba74; }
-  &.chip-guest { background: #fff7ed; color: #ea580c; border: 0.5px solid #fdba74; }
-  &.chip-vip { background: #eff6ff; color: #2563eb; border: 0.5px solid #93c5fd; }
-  &.chip-member { background: #eff6ff; color: #2563eb; border: 0.5px solid #93c5fd; }
-}
-
-.m-title-text {
-  font-size: 12.5px;
-  font-weight: 600;
-  color: #334155;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.m-bio-text {
-  font-size: 12px;
-  color: #64748b;
-  line-height: 1.4;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-/* 右侧操作列：同行天数 + 向TA提问 */
-.m-action-col {
   flex-shrink: 0;
+
+  &.is-founder {
+    background: #fef3c7;
+    color: #92400e;
+    border: 0.5px solid rgba(212, 155, 42, 0.45);
+  }
+
+  &.is-partner {
+    background: #fff7ed;
+    color: #c2410c;
+    border: 0.5px solid #fdba74;
+  }
+
+  &.is-guest {
+    background: #f0fdf4;
+    color: #047857;
+    border: 0.5px solid #a7f3d0;
+  }
+}
+
+/* 擅长领域标签 */
+.topic-tags-row {
   display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  justify-content: center;
-  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-width: 0;
 }
 
-.m-days-text {
-  font-size: 10.5px;
-  color: #94a3b8;
-  white-space: nowrap;
+.topic-chip {
+  font-size: 11px;
+  font-weight: 500;
+  color: #475569;
+  background: #f1f5f9;
+  padding: 2.5px 7px;
+  border-radius: 4px;
+  line-height: 1.3;
 }
 
-.btn-ask-member {
-  background: #10b981;
-  color: #ffffff;
+.btn-ask-soft {
+  flex-shrink: 0;
+  background: #ecfdf5;
+  color: #059669;
+  border: 0.5px solid rgba(5, 150, 105, 0.3);
   font-size: 12px;
-  font-weight: 700;
+  font-weight: 600;
   padding: 6px 12px;
-  border-radius: 6px;
+  border-radius: 99px;
+  white-space: nowrap;
+  cursor: pointer;
+
+  &:active {
+    background: #059669;
+    border-color: #059669;
+    color: #ffffff;
+  }
 }
 
-/* 空状态 */
 .empty-members-state {
-  padding: 48px 16px;
+  padding: 44px 16px;
   display: flex;
   flex-direction: column;
   align-items: center;
 }
 
-.empty-icon-text {
-  font-size: 36px;
-  margin-bottom: 8px;
-}
-
 .empty-main-hint {
-  font-size: 15px;
-  font-weight: 700;
-  color: #1e293b;
-}
-
-.empty-sub-hint {
-  font-size: 12.5px;
+  font-size: 13.5px;
   color: #94a3b8;
-  margin-top: 6px;
 }
 </style>

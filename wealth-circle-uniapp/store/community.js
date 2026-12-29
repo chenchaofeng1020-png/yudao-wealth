@@ -96,11 +96,158 @@ export const membersMock = [
   {
     id: 'm-vip-01',
     name: '远山求道',
-    avatar: '/static/avatar_john.png',
+    avatar: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=150&auto=format&fit=crop&q=80',
     role: 'vip',
     roleTitle: '年度会员',
     bio: '实体创业者，长期价值定投践行者，在不确定性中寻找确定性复利。',
-    joinedDays: '540 天'
+    joinedDays: '540 天',
+    activityWeek: 324,
+    activityMonth: 1180,
+    activityTotal: 4360
+  },
+  {
+    id: 'm-vip-mark',
+    name: 'Mark',
+    avatar: 'https://images.unsplash.com/photo-1560250097-0b93528c311a?w=150&auto=format&fit=crop&q=80',
+    role: 'vip',
+    roleTitle: '资深策略分析师 / 核心贡献者',
+    bio: '擅长宏观流动性推演、信用利差跟踪与美国消费周期解码。',
+    joinedDays: '612 天',
+    activityWeek: 386,
+    activityMonth: 1420,
+    activityTotal: 5280
+  },
+  {
+    id: 'm-vip-zhang',
+    name: '稳健老张',
+    avatar: 'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=150&auto=format&fit=crop&q=80',
+    role: 'vip',
+    roleTitle: '年度会员',
+    bio: '严守投资纪律，专注高股息公用资产与红利低波定投。',
+    joinedDays: '518 天',
+    activityWeek: 288,
+    activityMonth: 1095,
+    activityTotal: 4610
+  },
+  {
+    id: 'm-vip-chen',
+    name: '资产配置小陈',
+    avatar: 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=150&auto=format&fit=crop&q=80',
+    role: 'vip',
+    roleTitle: '年度会员',
+    bio: '坚持 4:3:3 资产配置框架，专注安全边际与底仓建设。',
+    joinedDays: '486 天',
+    activityWeek: 254,
+    activityMonth: 960,
+    activityTotal: 3420
+  },
+  {
+    id: 'm-vip-syy',
+    name: 'SYY',
+    avatar: 'https://images.unsplash.com/photo-1544005313-94ddf0286df2?w=150&auto=format&fit=crop&q=80',
+    role: 'vip',
+    roleTitle: '年度会员',
+    bio: '践行被动宽基定投，用资产配置平滑职业周期波动。',
+    joinedDays: '430 天',
+    activityWeek: 236,
+    activityMonth: 875,
+    activityTotal: 3180
+  },
+  {
+    id: 'm-vip-long',
+    name: '玉面飞龙',
+    avatar: 'https://images.unsplash.com/photo-1506794778202-cad84cf45f1d?w=150&auto=format&fit=crop&q=80',
+    role: 'vip',
+    roleTitle: '年度会员',
+    bio: '聚焦港股低估高分红央企，深度跟踪科技龙头折价机会。',
+    joinedDays: '398 天',
+    activityWeek: 215,
+    activityMonth: 812,
+    activityTotal: 2940
+  },
+  {
+    id: 'm-vip-star',
+    name: 'Star',
+    avatar: 'https://images.unsplash.com/photo-1524504388940-b1c1722653e1?w=150&auto=format&fit=crop&q=80',
+    role: 'vip',
+    roleTitle: '年度会员',
+    bio: '严选高 ROE 与充沛自由现金流资产，陪伴优秀企业穿越周期。',
+    joinedDays: '372 天',
+    activityWeek: 192,
+    activityMonth: 740,
+    activityTotal: 2650
+  },
+  {
+    id: 'm-vip-he',
+    name: '盒儿云',
+    avatar: 'https://images.unsplash.com/photo-1517841905240-472988babdf9?w=150&auto=format&fit=crop&q=80',
+    role: 'vip',
+    roleTitle: '年度会员',
+    bio: '精细化推演家庭现金流，搭建抗通胀的大类资产组合。',
+    joinedDays: '340 天',
+    activityWeek: 174,
+    activityMonth: 688,
+    activityTotal: 2310
+  },
+  {
+    id: 'm-vip-lin',
+    name: '林深见鹿',
+    avatar: 'https://images.unsplash.com/photo-1519085360753-af0119f7cbe7?w=150&auto=format&fit=crop&q=80',
+    role: 'vip',
+    roleTitle: '年度会员',
+    bio: '关注美元资产配置与海外宽基指数，实业现金流反哺复利。',
+    joinedDays: '308 天',
+    activityWeek: 158,
+    activityMonth: 610,
+    activityTotal: 1980
+  },
+  {
+    id: 'm-mem-zhou',
+    name: '理财小周',
+    avatar: 'https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=150&auto=format&fit=crop&q=80',
+    role: 'member',
+    roleTitle: '星友',
+    bio: '跟着前辈从零学习，逐步建立自己的第一个十万理财账户。',
+    joinedDays: '185 天',
+    activityWeek: 136,
+    activityMonth: 495,
+    activityTotal: 1240
+  },
+  {
+    id: 'm-mem-melody',
+    name: 'melody',
+    avatar: 'https://images.unsplash.com/photo-1489424731084-a5d8b219a5bb?w=150&auto=format&fit=crop&q=80',
+    role: 'member',
+    roleTitle: '星友',
+    bio: '关注货币基金、短债与低回撤固收理财，先学会不亏钱。',
+    joinedDays: '162 天',
+    activityWeek: 112,
+    activityMonth: 380,
+    activityTotal: 920
+  },
+  {
+    id: 'm-mem-bin',
+    name: '彬彬',
+    avatar: 'https://images.unsplash.com/photo-1539571696357-5a69c17a67c6?w=150&auto=format&fit=crop&q=80',
+    role: 'member',
+    roleTitle: '星友',
+    bio: '系统学习宏观周期规律，力求投资不盲从。',
+    joinedDays: '128 天',
+    activityWeek: 86,
+    activityMonth: 290,
+    activityTotal: 640
+  },
+  {
+    id: 'm-mem-guest',
+    name: '新晋星友_8888',
+    avatar: 'https://images.unsplash.com/photo-1522075469751-3a6694fb2f61?w=150&auto=format&fit=crop&q=80',
+    role: 'member',
+    roleTitle: '星友',
+    bio: '新加入「财不外露」星球，开启资产配置进阶之旅。',
+    joinedDays: '42 天',
+    activityWeek: 52,
+    activityMonth: 145,
+    activityTotal: 210
   }
 ];
 
@@ -1346,6 +1493,7 @@ export const appState = reactive({
   // 弹窗状态
   isVipModalVisible: false,
   isMembersModalVisible: false,
+  membersModalRoleTab: 'all',
   isShareModalVisible: false,
   isPostShareModalVisible: false,
   sharingPost: null,
@@ -1540,6 +1688,18 @@ export const resolveShareTargetInfo = (rawUrl = '') => {
 export const isVipOrAbove = computed(() => {
   return ['founder', 'partner', 'guest_expert', 'assistant', 'vip', 'vip_expiring'].includes(appState.currentPerspective) || appState.isVipMember;
 });
+
+// 仅星主、合伙人、小助理可见资讯阅读人数
+export const canViewReadCount = computed(() => {
+  return ['founder', 'partner', 'assistant'].includes(appState.currentPerspective);
+});
+
+export const getPostReadCount = (post) => {
+  if (!post) return 0;
+  if (typeof post.readCount === 'number' && post.readCount > 0) return post.readCount;
+  const seed = String(post.id || '').split('').reduce((acc, ch) => acc + ch.charCodeAt(0), 0);
+  return Math.max(28, (post.likes || 10) * 6 + (seed % 85) + 42);
+};
 
 // 计算属性：当前是否为 iOS 内购渠道（真实 App 壳环境 UA 带 WealthPlanetApp 标记；payChannelSim 供验收控制台强制切换）
 const isIOSAppRuntime = typeof navigator !== 'undefined' && /WealthPlanetApp/i.test(navigator.userAgent || '');
@@ -1794,7 +1954,8 @@ export const actions = {
     appState.activeFeedFilter = filter;
   },
 
-  openMembersModal() {
+  openMembersModal(roleTab = 'all') {
+    appState.membersModalRoleTab = typeof roleTab === 'string' ? roleTab : 'all';
     appState.isMembersModalVisible = true;
   },
 
@@ -2044,4 +2205,109 @@ export const actions = {
     saveAuthSession();
     uni.showToast({ title: '开通成功', icon: 'success' });
   }
+};
+
+// ==================== 星友活跃榜统计（排除星主/合伙人/嘉宾/小助理） ====================
+const OFFICIAL_ROLES = ['founder', 'partner', 'guest', 'assistant'];
+const OFFICIAL_PERSPECTIVES = ['founder', 'partner', 'guest_expert', 'assistant'];
+
+export const isExpertRole = (role) => ['founder', 'partner', 'guest'].includes(role);
+
+export const parseMemberJoinedDays = (text) => parseInt(String(text || '').replace(/[^\d]/g, ''), 10) || 0;
+
+// 按加入时间递增分配星友编号（加入越早编号越小，最新加入编号最大）
+export const getMemberNoMap = () => {
+  const ordered = [...(appState.members || [])].sort(
+    (a, b) => parseMemberJoinedDays(b.joinedDays) - parseMemberJoinedDays(a.joinedDays)
+  );
+  const map = {};
+  ordered.forEach((m, idx) => {
+    map[m.id] = idx + 1;
+  });
+  return map;
+};
+
+export const getMemberNo = (member) => {
+  if (!member) return 0;
+  if (typeof member.memberNo === 'number' && member.memberNo > 0) return member.memberNo;
+  const map = getMemberNoMap();
+  return map[member.id] || (appState.members?.length || 0) + 1;
+};
+
+export const getMemberActivityScore = (member, period = 'week') => {
+  if (period === 'month') return member.activityMonth || 0;
+  if (period === 'total') return member.activityTotal || 0;
+  return member.activityWeek || 0;
+};
+
+export const isCurrentUserOfficial = () => {
+  return OFFICIAL_PERSPECTIVES.includes(appState.currentPerspective);
+};
+
+export const getActivityLeaderboard = (period = 'week') => {
+  const baseList = appState.members.filter(m => !OFFICIAL_ROLES.includes(m.role));
+
+  // 若当前登录用户是非官方角色且昵称未在预置名单中（如编辑过昵称或新注册），自动并入以便榜单中清晰标记「我」
+  const user = appState.user;
+  const isCurrentEligible = !isCurrentUserOfficial();
+  const existsInList = baseList.some(m => m.name === user.name);
+  const combined = [...baseList];
+  if (isCurrentEligible && user.name && !existsInList) {
+    const isVip = appState.currentPerspective === 'vip' || appState.currentPerspective === 'vip_expiring' || user.role === 'vip';
+    combined.push({
+      id: user.id || 'm-current-user',
+      name: user.name,
+      avatar: user.avatar || '/static/avatar_user_hd.jpg',
+      role: isVip ? 'vip' : 'member',
+      roleTitle: isVip ? '年度会员' : '星友',
+      bio: user.bio || '',
+      joinedDays: user.joinedDays || '39 天',
+      activityWeek: isVip ? 268 : 64,
+      activityMonth: isVip ? 990 : 180,
+      activityTotal: isVip ? 3580 : 320
+    });
+  }
+
+  const noMap = getMemberNoMap();
+  const nextNo = (appState.members?.length || 0) + 1;
+
+  return combined
+    .map(m => ({
+      ...m,
+      memberNo: (typeof m.memberNo === 'number' && m.memberNo > 0) ? m.memberNo : (noMap[m.id] || nextNo),
+      score: getMemberActivityScore(m, period)
+    }))
+    .sort((a, b) => b.score - a.score)
+    .slice(0, 50)
+    .map((m, idx) => ({
+      ...m,
+      rank: idx + 1
+    }));
+};
+
+export const getCurrentUserRankInfo = (period = 'week') => {
+  if (isCurrentUserOfficial()) {
+    return { eligible: false, rank: null, score: 0, gapToPrev: 0, memberNo: 0 };
+  }
+  const ranked = getActivityLeaderboard(period);
+  const idx = ranked.findIndex(item => item.name === appState.user.name);
+  if (idx !== -1) {
+    const cur = ranked[idx];
+    const prev = idx > 0 ? ranked[idx - 1] : null;
+    return {
+      eligible: true,
+      rank: cur.rank,
+      score: cur.score,
+      memberNo: cur.memberNo,
+      gapToPrev: prev ? Math.max(1, prev.score - cur.score + 1) : 0
+    };
+  }
+  const fallbackScore = period === 'month' ? 68 : period === 'total' ? 120 : 24;
+  const last = ranked[ranked.length - 1];
+  return {
+    eligible: true,
+    rank: null,
+    score: fallbackScore,
+    gapToPrev: last ? Math.max(1, last.score - fallbackScore + 1) : 0
+  };
 };

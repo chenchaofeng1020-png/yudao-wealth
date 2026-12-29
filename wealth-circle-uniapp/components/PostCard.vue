@@ -12,7 +12,13 @@
             <text class="author-name">{{ post.author.name }}</text>
             <text v-if="post.author.role && showRoleBadge(post.author.role)" class="c-role-badge" :class="isExpertRole(post.author.role) ? 'is-expert' : 'is-member'">{{ getRoleLabel(post.author.role) }}</text>
           </view>
-          <text class="post-time-text">{{ post.createdAt }}</text>
+          <view class="post-time-row">
+            <text class="post-time-text">{{ post.createdAt }}</text>
+            <template v-if="canViewReadCount">
+              <text class="post-time-dot">·</text>
+              <text class="post-read-count">{{ getPostReadCount(post) }}人阅读</text>
+            </template>
+          </view>
         </view>
       </view>
 
@@ -184,7 +190,7 @@
 
 <script setup>
 import { ref, computed } from 'vue';
-import { appState, actions } from '../store/community.js';
+import { appState, actions, canViewReadCount, getPostReadCount } from '../store/community.js';
 import FileTypeIcon from './FileTypeIcon.vue';
 
 const props = defineProps({
@@ -427,10 +433,29 @@ const handleOpenAttachment = (att) => {
   font-weight: 500;
 }
 
+.post-time-row {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
 .post-time-text {
   font-size: 12px;
   color: #94a3b8;
   line-height: 1.2;
+}
+
+.post-time-dot {
+  font-size: 12px;
+  color: #cbd5e1;
+  line-height: 1.2;
+}
+
+.post-read-count {
+  font-size: 12px;
+  color: #94a3b8;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
 }
 
 .more-menu-btn {

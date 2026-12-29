@@ -144,7 +144,7 @@
     {
       "path": "pages/feed/my-questions",
       "style": {
-        "navigationBarTitleText": "会员提问",
+        "navigationBarTitleText": "提问记录",
         "navigationStyle": "custom",
         "backgroundColor": "#ffffff",
         "backgroundColorTop": "#ffffff",
@@ -160,6 +160,18 @@
         "backgroundColor": "#ffffff",
         "backgroundColorTop": "#ffffff",
         "backgroundColorBottom": "#ffffff"
+      }
+    },
+    {
+      "path": "pages/member/leaderboard",
+      "style": {
+        "navigationBarTitleText": "星友活跃榜",
+        "navigationStyle": "custom",
+        "navigationBarBackgroundColor": "#ffffff",
+        "navigationBarTextStyle": "black",
+        "backgroundColor": "#f6f7f9",
+        "backgroundColorTop": "#ffffff",
+        "backgroundColorBottom": "#f6f7f9"
       }
     },
     {
