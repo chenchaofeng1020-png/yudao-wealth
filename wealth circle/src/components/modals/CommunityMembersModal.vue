@@ -36,9 +36,7 @@
                 <div class="rule-row"><span>看直播 / 回放 / 课程</span><strong>+10 · 日上限20</strong></div>
                 <div class="rule-row"><span>每日访问星球</span><strong>+5 · 日上限5</strong></div>
                 <div class="rule-row"><span>有效评论（≥10字）</span><strong>+5 · 日上限20</strong></div>
-                <div class="rule-row"><span>发起提问（会员）</span><strong>+5 · 日上限10</strong></div>
                 <div class="rule-row"><span>点赞 / 分享内容</span><strong>+2 · 日上限10</strong></div>
-                <div class="rule-row"><span>获星主 / 嘉宾回复</span><strong>+15 · 不限</strong></div>
               </div>
               <div class="rules-footnote">近7天/近30天按滚动窗口统计，总榜长期累计；仅统计会员与星友，删评或取消赞同步扣回</div>
             </div>

@@ -249,9 +249,7 @@
           <view class="rule-item"><text class="rule-k">看直播 / 回放 / 课程</text><text class="rule-v">+10 · 日上限20</text></view>
           <view class="rule-item"><text class="rule-k">每日访问星球</text><text class="rule-v">+5 · 日上限5</text></view>
           <view class="rule-item"><text class="rule-k">有效评论（≥10字）</text><text class="rule-v">+5 · 日上限20</text></view>
-          <view class="rule-item"><text class="rule-k">发起提问（会员）</text><text class="rule-v">+5 · 日上限10</text></view>
           <view class="rule-item"><text class="rule-k">点赞 / 分享内容</text><text class="rule-v">+2 · 日上限10</text></view>
-          <view class="rule-item"><text class="rule-k">获星主 / 嘉宾回复</text><text class="rule-v">+15 · 不限</text></view>
         </view>
         <text class="rules-note">近7天/近30天按滚动窗口统计，总榜长期累计；仅统计会员与星友，删评或取消赞同步扣回</text>
       </view>
